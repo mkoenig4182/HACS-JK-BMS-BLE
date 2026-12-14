@@ -15,6 +15,9 @@
       "local_name": "jk-*"
     }
   ],
+  "categories": [
+    "energy.batteries"
+  ],
   "codeowners": [
     "@mkoenig4182"
   ],
@@ -30,5 +33,5 @@
     "custom_components.jk_bms_ble"
   ],
   "requirements": [],
-  "version": "0.2.4"
+  "version": "0.2.5"
 }

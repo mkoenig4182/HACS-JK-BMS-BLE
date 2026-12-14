@@ -7,7 +7,10 @@ import logging
 from collections.abc import Iterable
 from typing import Any
 
-import probatio
+try:  # Home Assistant 2026.x
+    import probatio
+except ModuleNotFoundError:  # older releases use voluptuous
+    import voluptuous as probatio  # type: ignore[no-redef]
 from bleak.exc import BleakError
 from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
@@ -380,6 +383,21 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> JkBmsOptionsFlow:
         """Return the options flow."""
         return JkBmsOptionsFlow(config_entry)
+
+
+def _is_marker(key: Any) -> bool:
+    """Return True for a schema marker (Required/Optional)."""
+    marker = getattr(probatio, "Marker", None)
+    return marker is not None and isinstance(key, marker)
+
+
+def _is_required(key: Any) -> bool:
+    """Return True for a required schema key."""
+    marker = getattr(probatio, "Marker", None)
+    if marker is not None:
+        return isinstance(key, marker) and type(key).__name__ == "Required"
+    # voluptuous: only Optional carries a default
+    return getattr(key, "default", None) is probatio.UNDEFINED
 
 
 def _is_option(value: str, options: list[tuple[str, str]]) -> bool:

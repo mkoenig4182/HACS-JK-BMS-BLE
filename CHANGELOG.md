@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.5
+
+- Kompatibilität mit Home Assistant ohne `probatio` (Fallback auf voluptuous),
+  wichtig für die Test-Umgebung und ältere Installationen
+- Hassfest: nicht unterstützte Brand-Datei `icon.svg` entfernt (erlaubt sind
+  `icon.png`, `icon@2x.png`, `logo.png` usw.)
+- Manifest mit Kategorie ergänzt (HACS-Prüfung)
+
 ## 0.2.4
 
 - README nennt nur das Werkspasswort `12345678`, keine individuellen Passwörter
