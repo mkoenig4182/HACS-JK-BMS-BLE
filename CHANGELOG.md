@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.8
+
+- Geräte der Bluetooth-Integration werden ohne veraltete Registry-Aufrufe
+  erkannt (keine Deprecation-Warnung mehr, stabil in Home Assistant 2026.x)
+
 ## 0.3.7
 
 - Debug-Ausgabe der Geräteverbindungen (Adressen), um die Geräteliste

@@ -404,16 +404,10 @@ class FakeRegistry:
         self.batmon_devices: list[FakeDevice] = []
         self.known_connections: set[str] = {self._local}
 
-    @property
-    def _connections(self) -> dict[tuple[str, str], FakeDevice]:
-        """Return the connection index like the device registry."""
-        return {
-            ("bluetooth", connection): FakeDevice(set())
-            for connection in self.known_connections
-        }
-
     def get_devices_for_config_entry_id(self, entry_id: str):
-        """Return the devices of a config entry."""
+        """Return the devices of a config entry (like the registry index)."""
+        if entry_id == "bt-adapter":
+            return [FakeDevice({("bluetooth", self._local)})]
         return list(self.batmon_devices if entry_id == "batmon-entry" else [])
 
     @property
@@ -483,13 +477,6 @@ async def test_devices_of_other_integrations_are_offered(
 
     with (
         patch.object(config_flow, "async_get_device_registry", new=lambda hass: fake),
-        patch.object(
-            config_flow,
-            "get_devices_for_config_entry_id",
-            new=lambda registry, entry_id: (
-                list(registry.batmon_devices) if entry_id == "batmon-entry" else []
-            ),
-        ),
         patch.object(
             config_flow,
             "async_discovered_service_info",

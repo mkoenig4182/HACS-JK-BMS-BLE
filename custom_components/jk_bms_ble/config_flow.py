@@ -24,7 +24,7 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, format_mac
 from homeassistant.helpers.device_registry import (
-    async_entries_for_config_entry as get_devices_for_config_entry_id,
+    async_entries_for_config_entry as devices_of_entry,
 )
 from homeassistant.helpers.device_registry import (
     async_get as async_get_device_registry,
@@ -79,18 +79,16 @@ def looks_like_jk_bms(name: str | None) -> bool:
 def _device_has_connection(hass: Any, address: str) -> bool:
     """Return True if an integration registered a device for a bluetooth address.
 
-    The device registry only keeps one entry per connection and indexes it, so
-    the private index is read directly: an empty result means unknown. That
-    search stays correct with duplicates and works on every Home Assistant
-    version (``async_get_device`` is deprecated, removed in 2027.8).
+    The device registry keeps one entry per connection, so a configuration
+    entry that has no device for the address means it is unknown.
     """
     registry = async_get_device_registry(hass)
     connection = (CONNECTION_BLUETOOTH, format_mac(address))
-    devices = getattr(registry, "devices", None)
-    connections = getattr(devices, "_connections", None)
-    if isinstance(connections, dict):
-        return connections.get(connection) is not None
-    return any(connection in device.connections for device in registry.devices.values())
+    for entry in hass.config_entries.async_entries():
+        for device in devices_of_entry(registry, entry.entry_id):
+            if connection in device.connections:
+                return True
+    return False
 
 
 def _is_bluetooth_device(
@@ -364,7 +362,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         devices = (
             device
             for entry in self._async_current_entries()
-            for device in get_devices_for_config_entry_id(registry, entry.entry_id)
+            for device in devices_of_entry(registry, entry.entry_id)
         )
         for device in devices:
             if MANUFACTURER.lower() not in (device.manufacturer or "").lower() and (
@@ -393,7 +391,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             if not address:
                 continue
             # Adapters carry the MAC of the radio, proxies only the ESPHost MAC.
-            devices = get_devices_for_config_entry_id(registry, entry.entry_id)
+            devices = registry.devices.get_devices_for_config_entry_id(entry.entry_id)
             radios = [
                 connection[1]
                 for device in devices
