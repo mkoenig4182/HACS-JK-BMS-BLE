@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.3
+
+- **Bluetooth-Discovery repariert:** neuere Firmware wirbt nur mit der
+  Seriennummer (`411122C1369`), nicht mit `JK_*` – deshalb wurde kein Gerät
+  angeboten. Erkannt wird jetzt über Service `ffe0`, Manufacturer-ID `0x2917`
+  (im Manifest und in der Geräteliste) sowie den Seriennummernnamen
+
 ## 0.6.2
 
 - **Schalter funktionieren:** die BMS-Quittung (20 Byte, Register 0xC8) wird

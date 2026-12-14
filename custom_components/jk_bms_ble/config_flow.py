@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 try:  # Home Assistant 2026.x
@@ -46,6 +47,8 @@ from .const import (
     CONF_PASSWORD,
     DOMAIN,
     HANDSHAKE_TIMEOUT,
+    JK_MANUFACTURER_ID,
+    JK_SERIAL_NAME,
     MANUFACTURER_KEYS,
     PASSWORD_CHECK_TIMEOUT,
 )
@@ -74,9 +77,26 @@ class InvalidAdapterError(ValueError):
     """The submitted adapter is not one of the offered options."""
 
 
-def looks_like_jk_bms(name: str | None) -> bool:
-    """Return True if an advertised name belongs to a JK BMS."""
-    return bool(name) and name.upper().startswith(MANUFACTURER_KEYS)
+def looks_like_jk_bms(
+    name: str | None,
+    service_uuids: Iterable[str] = (),
+    manufacturer_data: Mapping[int, bytes] | None = None,
+) -> bool:
+    """Return True if an advertisement belongs to a JK BMS.
+
+    Older firmware advertises ``JK_B2A8S20P``, newer ones only the serial
+    number (``411122C1369``). Both are recognised by the JK service, the
+    manufacturer id or the name prefix.
+    """
+    if not name and not service_uuids and not manufacturer_data:
+        return False
+    if name and name.upper().startswith(MANUFACTURER_KEYS):
+        return True
+    if service_uuids and JK_SERVICE_UUID in service_uuids:
+        return True
+    if manufacturer_data and JK_MANUFACTURER_ID in manufacturer_data:
+        return True
+    return bool(name) and bool(JK_SERIAL_NAME.match(name.strip()))
 
 
 class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -306,8 +326,8 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
                 address = format_mac(info.address)
                 if address in configured:
                     continue
-                if looks_like_jk_bms(info.name) or JK_SERVICE_UUID in (
-                    info.service_uuids or ()
+                if looks_like_jk_bms(
+                    info.name, info.service_uuids or (), info.manufacturer_data
                 ):
                     devices.setdefault(address, info)
                 elif address in devices:

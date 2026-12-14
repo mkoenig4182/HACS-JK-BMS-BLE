@@ -573,10 +573,21 @@ async def test_user_probe_fails(hass: HomeAssistant) -> None:
 
 
 def test_jk_name_matching() -> None:
-    """Only JK names are pre-sorted as BMS candidates."""
+    """Only JK advertisements are pre-sorted as BMS candidates."""
     assert looks_like_jk_bms("JK_B2A8S20P")
     assert looks_like_jk_bms("jk-b2a8s20p")
+    # Newer firmware only advertises the serial number.
+    assert looks_like_jk_bms("411122C1369")
+    assert looks_like_jk_bms(
+        "411122C1369", ("0000ffe0-0000-1000-8000-00805f9b34fb",), {}
+    )
+    assert looks_like_jk_bms(
+        "411122C1369",
+        (),
+        {0x2917: bytes.fromhex("88a0c847802a3b51")},
+    )
     assert not looks_like_jk_bms("JBL Flip")
+    assert not looks_like_jk_bms("JBL Flip", ("0000180f-0000-1000-8000-00805f9b34fb",), {})
     assert not looks_like_jk_bms("JK")
     assert not looks_like_jk_bms(None)
 

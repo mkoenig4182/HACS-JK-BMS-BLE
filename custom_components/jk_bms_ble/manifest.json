@@ -3,16 +3,13 @@
   "name": "JK BMS (BLE)",
   "bluetooth": [
     {
+      "service_uuid": "0000ffe0-0000-1000-8000-00805f9b34fb"
+    },
+    {
       "local_name": "JK_*"
     },
     {
       "local_name": "JK-*"
-    },
-    {
-      "local_name": "jk_*"
-    },
-    {
-      "local_name": "jk-*"
     }
   ],
   "categories": [
@@ -34,5 +31,5 @@
     "custom_components.jk_bms_ble"
   ],
   "requirements": [],
-  "version": "0.6.2"
+  "version": "0.6.3"
 }

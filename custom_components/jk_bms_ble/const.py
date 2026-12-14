@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Final
 
 DOMAIN: Final = "jk_bms_ble"
@@ -50,5 +51,12 @@ GREETING_TIMEOUT: Final = 5.0
 PASSWORD_CHECK_TIMEOUT: Final = 20.0
 
 MANUFACTURER: Final = "JK BMS (Jikong)"
-# Advertised names of JK BMS units start with these prefixes ("JK_B2A8S20P").
+# Advertised names of JK BMS units: older ones start with "JK_" ("JK_B2A8S20P"),
+# newer firmware advertises the serial number ("411122C1369"). The BMS is
+# recognised by the name pattern or by its service/ manufacturer id.
 MANUFACTURER_KEYS: Final = ("JK_", "JK-")
+# Manufacturer id in the advertisement of a JK BMS (0x2917 little endian).
+JK_MANUFACTURER_ID: Final = 0x2917
+# The serial number in the advertised name: 8 digits and 4 characters
+# ("411122C1369").
+JK_SERIAL_NAME: Final = re.compile(r"^[0-9]{6}[A-Z0-9]{1,6}$")
