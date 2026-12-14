@@ -12,6 +12,7 @@ from bleak.exc import BleakError
 from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
     async_ble_device_from_address,
+    async_current_scanners,
     async_discovered_service_info,
     async_scanner_by_source,
     async_scanner_devices_by_address,
@@ -207,30 +208,46 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         return bool(self._discovered)
 
     def _async_adapter_options(self, address: str | None) -> list[tuple[str, str]]:
-        """Return the adapters and proxies that can reach the device."""
+        """Return the adapters and proxies, the device's own source first."""
         options: dict[str, str] = {}
+        for source in self._async_device_sources(address):
+            options[source] = _adapter_label(self.hass, source)
+        for source in self._async_all_sources():
+            options.setdefault(source, _adapter_label(self.hass, source))
+        if self._adapter:
+            options.setdefault(self._adapter, _adapter_label(self.hass, self._adapter))
+        return sorted(
+            options.items(),
+            key=lambda item: (
+                item[0] != self._adapter,
+                not _is_local(item[0]),
+                item[0],
+            ),
+        )
+
+    def _async_device_sources(self, address: str | None) -> list[str]:
+        """Return the scanners (adapter or proxy) that reported the device."""
+        if not address:
+            return []
+        sources: list[str] = []
         for found in _async_scanner_devices(self.hass, address):
-            options[found.scanner.source] = _adapter_label(
-                self.hass, found.scanner.source
-            )
-        info = self._discovered.get(address or "")
-        if info is not None:
-            options.setdefault(info.source, _adapter_label(self.hass, info.source))
-        if not options:
-            for source in self._async_all_sources():
-                options[source] = _adapter_label(self.hass, source)
-        if self._adapter and self._adapter not in options:
-            options[self._adapter] = _adapter_label(self.hass, self._adapter)
-        return sorted(options.items(), key=lambda item: not _is_local(item[0]))
+            source = found.scanner.source
+            if source not in sources:
+                sources.append(source)
+        info = self._discovered.get(address)
+        if info is not None and info.source not in sources:
+            sources.append(info.source)
+        return sources
 
     def _async_all_sources(self) -> list[str]:
         """Return every bluetooth adapter and proxy of this installation."""
-        sources = [
-            entry.unique_id
-            for entry in self._async_current_entries()
-            if entry.domain == "bluetooth" and entry.unique_id
-        ]
-        return [str(source) for source in sources]
+        sources = [adapter.source for adapter in async_current_scanners(self.hass)]
+        for entry in self._async_current_entries():
+            if entry.domain == "bluetooth" and entry.unique_id:
+                source = str(entry.unique_id)
+                if source not in sources:
+                    sources.append(source)
+        return sources
 
     def _async_create_entry(self) -> ConfigFlowResult:
         """Create the entry with address and adapter, password as option."""
@@ -315,7 +332,7 @@ def _select(pairs: list[tuple[str, str]], selected: str | None) -> SelectSelecto
 
 
 def _is_local(source: str) -> bool:
-    """Return True for a local adapter source."""
+    """Return True for a local adapter source ("hci0" is "hci0_adapter")."""
     return source.endswith(ADAPTER_SOURCE_SUFFIX)
 
 
@@ -323,9 +340,9 @@ def _adapter_label(hass: Any, source: str) -> str:
     """Label a scanner source as local adapter or proxy."""
     if _is_local(source):
         scanner = async_scanner_by_source(hass, source)
-        name = getattr(scanner, "name", None) or "local adapter"
-        return f"{source} - {name}"
-    return f"{source} - Bluetooth proxy"
+        name = getattr(scanner, "name", None) or "Bluetooth-Adapter"
+        return f"{name} ({source})"
+    return f"Bluetooth-Proxy ({source})"
 
 
 def _async_scanner_devices(hass: Any, address: str | None) -> Iterable[Any]:
@@ -338,7 +355,9 @@ def _async_scanner_devices(hass: Any, address: str | None) -> Iterable[Any]:
 def _async_ble_device(hass: Any, address: str, adapter: str | None) -> Any:
     """Return the BLEDevice of the address, preferably via the chosen adapter."""
     for found in _async_scanner_devices(hass, address):
-        if adapter and found.scanner.source != adapter:
-            continue
-        return found.ble_device
+        if adapter and found.scanner.source == adapter:
+            return found.ble_device
+    for found in _async_scanner_devices(hass, address):
+        if not adapter:
+            return found.ble_device
     return async_ble_device_from_address(hass, address, connectable=True)

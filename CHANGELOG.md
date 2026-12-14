@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2
+
+- Adapterauswahl zeigt jetzt **alle** Adapter und Proxys der Installation, der
+  Adapter des Geräts steht oben und ist vorausgewählt
+- Klare Beschriftung: `Dongle (hci0_adapter)` für lokale Adapter,
+  `Bluetooth-Proxy (<source>)` für ESPHome-Proxys (vorher war der lokale Adapter
+  fälschlich als Proxy beschriftet)
+- Wird kein Adapter gewählt, verbindet die Integration über den Scanner, der das
+  Gerät zuletzt gesehen hat
+
 ## 0.2.1
 
 - Geräteliste enthält auch Geräte, die gerade nicht verbunden werden können

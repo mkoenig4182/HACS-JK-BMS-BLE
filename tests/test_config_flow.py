@@ -301,8 +301,11 @@ async def test_user_manual_setup(hass: HomeAssistant) -> None:
             return_value=BLEDevice(format_mac(info.address), "JK_B2A8S20P", None),
         ),
         patch(
-            "custom_components.jk_bms_ble.config_flow.JkBmsConfigFlow._async_all_sources",
-            return_value=[LOCAL_SOURCE, PROXY_SOURCE],
+            "custom_components.jk_bms_ble.config_flow.async_current_scanners",
+            return_value=[
+                type("Scanner", (), {"source": LOCAL_SOURCE, "name": "Dongle"})(),
+                type("Scanner", (), {"source": PROXY_SOURCE, "name": "Proxy"})(),
+            ],
         ),
         patch(
             "custom_components.jk_bms_ble.config_flow.ProbeTransport",
@@ -322,6 +325,56 @@ async def test_user_manual_setup(hass: HomeAssistant) -> None:
         )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_ADDRESS] == info.address
+
+
+async def test_adapter_options_and_labels(hass: HomeAssistant) -> None:
+    """The dialog lists all adapters, the device source first and readable labels."""
+    info = build_service_info(source=LOCAL_SOURCE)
+
+    class Found:
+        def __init__(self, source: str) -> None:
+            self.scanner = type("Scanner", (), {"source": source, "name": source})()
+            self.ble_device = BLEDevice(format_mac(info.address), "JK_B2A8S20P", None)
+
+    with (
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_discovered_service_info",
+            side_effect=lambda hass, connectable=True: [info] if connectable else [],
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_scanner_devices_by_address",
+            return_value=[Found(LOCAL_SOURCE)],
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_current_scanners",
+            return_value=[
+                type("Scanner", (), {"source": LOCAL_SOURCE, "name": "Dongle"})(),
+                type("Scanner", (), {"source": PROXY_SOURCE, "name": "Proxy"})(),
+            ],
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_scanner_by_source",
+            side_effect=_scanner_by_source,
+        ),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+    assert result["type"] is FlowResultType.FORM
+    adapter_field = next(
+        field
+        for field in result["data_schema"].schema.items()
+        if CONF_ADAPTER in str(field[0])
+    )[1]
+    options = adapter_field.config["options"]
+    assert [option["value"] for option in options] == [LOCAL_SOURCE, PROXY_SOURCE]
+    assert "Bluetooth-Proxy" in options[1]["label"]
+    address_field = next(
+        field
+        for field in result["data_schema"].schema.items()
+        if CONF_ADDRESS in str(field[0])
+    )[1]
+    assert address_field.config["options"][0]["label"].startswith("JK_B2A8S20P")
 
 
 async def test_user_probe_fails(hass: HomeAssistant) -> None:
