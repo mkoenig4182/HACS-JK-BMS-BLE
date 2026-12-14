@@ -299,7 +299,9 @@ async def test_rejected_write(hass: HomeAssistant) -> None:
     # The switch is currently on (settings frame), turning it off is refused.
     assert coordinator.switch_state(protocol.REG_BALANCER_SWITCH) is True
     with pytest.raises(HomeAssistantError):
-        await coordinator.async_write_switch(protocol.REG_BALANCER_SWITCH, enabled=False)
+        await coordinator.async_write_switch(
+            protocol.REG_BALANCER_SWITCH, enabled=False
+        )
     assert (protocol.REG_BALANCER_SWITCH, 0, 4) in transport.writes
 
 

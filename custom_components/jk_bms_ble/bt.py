@@ -47,7 +47,7 @@ def async_ble_device(
             for found in async_scanner_devices_by_address(
                 hass, spelling, connectable=True
             ):
-                if found.scanner.source == source:
+                if str(found.scanner.source).upper() == source.upper():
                     return found.ble_device
         if ble_device := async_ble_device_from_address(
             hass, spelling, connectable=True

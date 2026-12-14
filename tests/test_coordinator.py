@@ -112,7 +112,6 @@ def test_address_spellings_cover_upper_and_lower_case() -> None:
     ]
 
 
-
 async def _no_sleep(_delay: float) -> None:
     """Skip the backoff between the attempts."""
 

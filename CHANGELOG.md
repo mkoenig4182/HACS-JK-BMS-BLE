@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.4
+
+- **Discovery-Dialog ohne Adapterauswahl:** ein per Bluetooth entdecktes BMS
+  zeigt nur noch das Einstellungs-Passwort, verbunden wird über den Scanner,
+  der das Gerät gemeldet hat. Schlägt die Verbindung fehl, wird der Dialog mit
+  Adapterauswahl wiederholt (der meldende Scanner ist vorausgewählt)
+- Adapterauswahl hat jetzt einen echten Default statt nur einer Sortierung
+- Manueller Dialog wählt nie einen Proxy per Raten vor (letzte Wahl, sonst
+  lokaler Adapter)
+- **Label-Fix:** HA 2026.12 speichert weder Adaptername noch MAC im
+  Bluetooth-Eintrag (`unique_id` leer) – der lokale Adapter erscheint jetzt als
+  „Bluetooth“ statt „Bluetooth-Proxy (A8:A0:92:DE:CD:66)“
+
 ## 0.6.3
 
 - **Bluetooth-Discovery repariert:** neuere Firmware wirbt nur mit der

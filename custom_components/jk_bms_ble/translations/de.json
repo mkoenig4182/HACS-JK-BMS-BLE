@@ -12,9 +12,8 @@
       },
       "bluetooth_confirm": {
         "title": "JK BMS gefunden",
-        "description": "**{name}** ({address}) einrichten?\n\nModell: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerie: {serial_number}",
+        "description": "**{name}** ({address}) einrichten?\n\nModell: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSeriennummer: {serial_number}\n\nDer Bluetooth-Adapter wird automatisch gewählt.",
         "data": {
-          "adapter": "Bluetooth-Adapter",
           "password": "Einstellungs-Passwort (optional, PIN)"
         }
       }

@@ -12,9 +12,8 @@
       },
       "bluetooth_confirm": {
         "title": "JK BMS discovered",
-        "description": "Set up **{name}** ({address})?\n\nModel: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerial: {serial_number}",
+        "description": "Set up **{name}** ({address})?\n\nModel: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerial: {serial_number}\n\nThe Bluetooth adapter is chosen automatically.",
         "data": {
-          "adapter": "Bluetooth adapter",
           "password": "Settings password (optional, PIN)"
         }
       }

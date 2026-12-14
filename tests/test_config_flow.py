@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
+from bleak.exc import BleakError
 from homeassistant import config_entries
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from homeassistant.const import CONF_ADDRESS
@@ -16,6 +17,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.entity import UNDEFINED
 
 from custom_components.jk_bms_ble import config_flow
 from custom_components.jk_bms_ble.config_flow import JkBmsConfigFlow, looks_like_jk_bms
@@ -140,6 +142,21 @@ def _fields(schema) -> dict[str, object]:
     }
 
 
+def _default(schema, field: str) -> object:
+    """Return the default of a form field, ``UNDEFINED`` if there is none."""
+    for key in schema.schema:
+        name = str(key)
+        if name.startswith("Optional('"):
+            name = name[len("Optional('") :].split("'", maxsplit=1)[0]
+        else:
+            name = name.split("'")[0]
+        if name != field:
+            continue
+        value = getattr(key, "default", UNDEFINED)
+        return value() if callable(value) else value
+    return UNDEFINED
+
+
 def _field_names(schema) -> list[str]:
     """Return the field names of a form schema."""
     return list(_fields(schema))
@@ -164,18 +181,13 @@ async def test_bluetooth_discovery(hass: HomeAssistant) -> None:
         assert result["type"] is FlowResultType.FORM
         assert result["step_id"] == "bluetooth_confirm"
         assert result["description_placeholders"]["model"] == "JK_B2A8S20P"
-        assert {"adapter", "password"} <= set(_field_names(result["data_schema"]))
-        assert _options(result["data_schema"], CONF_ADAPTER) == [
-            LOCAL_SOURCE,
-            PROXY_SOURCE,
-        ]
+        # The scanner of the advertisement connects, no adapter is asked for.
+        assert {CONF_PASSWORD} <= set(_field_names(result["data_schema"]))
+        assert CONF_ADDRESS not in _field_names(result["data_schema"])
+        assert CONF_ADAPTER not in _field_names(result["data_schema"])
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
-            {
-                CONF_ADDRESS: format_mac(DISPLAY_ADDRESS),
-                CONF_ADAPTER: LOCAL_SOURCE,
-                CONF_PASSWORD: PASSWORD,
-            },
+            {CONF_PASSWORD: PASSWORD},
         )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -188,6 +200,123 @@ async def test_bluetooth_discovery(hass: HomeAssistant) -> None:
     assert transport.connected_to == format_mac(DISPLAY_ADDRESS)
 
 
+async def test_discovery_offers_adapter_after_failed_probe(
+    hass: HomeAssistant,
+) -> None:
+    """A failed connection offers the adapters, the reporting scanner first."""
+
+    class FailingProbe(FakeProbe):
+        def __init__(self, password: str | None = None) -> None:
+            super().__init__(password)
+            self.device_info = None
+
+        async def async_probe(self, hass, ble_device, name) -> None:
+            raise BleakError("Disconnected from device")
+
+    info = build_service_info(source=PROXY_SOURCE)
+    with (
+        patch(
+            "custom_components.jk_bms_ble.bt.async_ble_device_from_address",
+            return_value=BLEDevice(format_mac(DISPLAY_ADDRESS), "JK_B2A8S20P", None),
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.ProbeTransport",
+            return_value=FailingProbe(),
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_discovered_service_info",
+            return_value=[info],
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_current_scanners",
+            return_value=[
+                type("Scanner", (), {"source": LOCAL_SOURCE})(),
+                type("Scanner", (), {"source": PROXY_SOURCE})(),
+            ],
+        ),
+        patch.object(
+            config_flow, "async_get_device_registry", new=lambda hass: FakeRegistry("")
+        ),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": config_entries.SOURCE_BLUETOOTH},
+            data=info,
+        )
+        assert CONF_ADAPTER not in _field_names(result["data_schema"])
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "in_use"}
+    fields = _fields(result["data_schema"])
+    assert CONF_ADAPTER in fields
+    # The scanner that reported the device is the selected default.
+    assert _options(result["data_schema"], CONF_ADAPTER)[0] == PROXY_SOURCE
+    assert _default(result["data_schema"], CONF_ADAPTER) == PROXY_SOURCE
+
+
+async def test_manual_setup_keeps_the_local_adapter(hass: HomeAssistant) -> None:
+    """The manual dialog preselects the adapter of this host, never a proxy."""
+    info = build_service_info(source=PROXY_SOURCE)
+    with (
+        patch(
+            "custom_components.jk_bms_ble.bt.async_ble_device_from_address",
+            return_value=BLEDevice(format_mac(DISPLAY_ADDRESS), "JK_B2A8S20P", None),
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.ProbeTransport",
+            return_value=FakeProbe(),
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_discovered_service_info",
+            side_effect=lambda hass, connectable=True: [info] if connectable else [],
+        ),
+        patch(
+            "custom_components.jk_bms_ble.bt.async_scanner_devices_by_address",
+            return_value=[Found(PROXY_SOURCE)],
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_current_scanners",
+            return_value=[
+                type("Scanner", (), {"source": LOCAL_SOURCE})(),
+                type("Scanner", (), {"source": PROXY_SOURCE})(),
+            ],
+        ),
+        patch.object(
+            config_flow, "async_get_device_registry", new=lambda hass: FakeRegistry("")
+        ),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        assert _default(result["data_schema"], CONF_ADAPTER) == LOCAL_SOURCE
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_ADDRESS: format_mac(DISPLAY_ADDRESS)}
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_ADAPTER] == LOCAL_SOURCE
+
+
+async def test_adapter_entry_without_unique_id(hass: HomeAssistant) -> None:
+    """HA 2026.12 keeps no unique_id: the radio MAC is in title and device."""
+
+    class ModernRegistry:
+        def async_entries_for_config_entry(self, entry_id):
+            return [FakeDevice({("bluetooth", "A8:A0:92:DE:CD:66")}, name=label)]
+
+    label = "hci0 (A8:A0:92:DE:CD:66)"
+    entry = type(
+        "Entry",
+        (),
+        {"entry_id": "bt", "title": "Realtek Bluetooth Radio (A8:A0:92:DE:CD:66)"},
+    )()
+    entry.unique_id = None
+    sources = config_flow._adapter_entry_sources(ModernRegistry(), entry)
+    assert {"hci0", "A8:A0:92:DE:CD:66"} <= sources
+    assert config_flow.is_local_source("A8:A0:92:DE:CD:66", sources)
+    assert config_flow.adapter_label("A8:A0:92:DE:CD:66", sources) == "Bluetooth"
+
+
 async def test_password_requires_new_probe(hass: HomeAssistant) -> None:
     """A changed password probes again, unchanged settings do not."""
     with _probe_success():
@@ -196,10 +325,7 @@ async def test_password_requires_new_probe(hass: HomeAssistant) -> None:
             context={"source": config_entries.SOURCE_BLUETOOTH},
             data=build_service_info(),
         )
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_ADDRESS: format_mac(DISPLAY_ADDRESS), CONF_ADAPTER: LOCAL_SOURCE},
-        )
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["options"] == {}
 
@@ -213,15 +339,12 @@ async def test_password_must_be_numeric(hass: HomeAssistant) -> None:
             data=build_service_info(),
         )
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {
-                CONF_ADDRESS: format_mac(DISPLAY_ADDRESS),
-                CONF_ADAPTER: LOCAL_SOURCE,
-                CONF_PASSWORD: "abc",
-            },
+            result["flow_id"], {CONF_PASSWORD: "abc"}
         )
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "invalid_password"}
+    # A refused password does not ask for an adapter.
+    assert CONF_ADAPTER not in _field_names(result["data_schema"])
 
 
 class MockConfigEntries(dict):
@@ -389,11 +512,13 @@ class FakeDevice:
         connections: set[tuple[str, str]],
         manufacturer: str | None = None,
         model: str | None = None,
+        name: str | None = None,
     ) -> None:
         """Store the connections."""
         self.connections = connections
         self.manufacturer = manufacturer
         self.model = model
+        self.name = name
 
 
 class FakeRegistry:
@@ -506,45 +631,6 @@ async def test_local_adapter_is_labelled_alongside_a_proxy(
     ]
 
 
-async def test_address_becomes_free_text_after_failure(hass: HomeAssistant) -> None:
-    """A device list that cannot be used is replaced by a text field."""
-    info = build_service_info()
-    with (
-        patch(
-            "custom_components.jk_bms_ble.config_flow.async_discovered_service_info",
-            side_effect=lambda hass, connectable=True: [info] if connectable else [],
-        ),
-        patch(
-            "custom_components.jk_bms_ble.bt.async_scanner_devices_by_address",
-            side_effect=_scanners,
-        ),
-        patch(
-            "custom_components.jk_bms_ble.config_flow.async_current_scanners",
-            return_value=[type("Scanner", (), {"source": LOCAL_SOURCE})()],
-        ),
-        patch(
-            "custom_components.jk_bms_ble.bt.async_ble_device_from_address",
-            return_value=None,
-        ),
-        patch(
-            "custom_components.jk_bms_ble.config_flow.async_get_device_registry",
-            return_value=FakeRegistry(LOCAL_SOURCE),
-        ),
-    ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN, context={"source": config_entries.SOURCE_USER}
-        )
-        assert result["type"] is FlowResultType.FORM
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"],
-            {CONF_ADDRESS: format_mac(info.address), CONF_PASSWORD: ""},
-        )
-    assert result["errors"] == {"base": "device_not_visible"}
-    # the text field keeps the address for the next attempt
-    field = _fields(result["data_schema"])[CONF_ADDRESS]
-    assert "select" not in getattr(field, "config", {})
-
-
 async def test_user_probe_fails(hass: HomeAssistant) -> None:
     """A device that is not reachable is reported as an error."""
     info = build_service_info()
@@ -587,7 +673,9 @@ def test_jk_name_matching() -> None:
         {0x2917: bytes.fromhex("88a0c847802a3b51")},
     )
     assert not looks_like_jk_bms("JBL Flip")
-    assert not looks_like_jk_bms("JBL Flip", ("0000180f-0000-1000-8000-00805f9b34fb",), {})
+    assert not looks_like_jk_bms(
+        "JBL Flip", ("0000180f-0000-1000-8000-00805f9b34fb",), {}
+    )
     assert not looks_like_jk_bms("JK")
     assert not looks_like_jk_bms(None)
 

@@ -116,6 +116,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._discovered: dict[str, BluetoothServiceInfoBleak] = {}
         self._attempts = 0
         self._free_address = False
+        self._adapter_options: list[tuple[str, str]] = []
 
     # -------------------------------------------------------------- discovery ---
     async def async_step_bluetooth(
@@ -128,6 +129,9 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._address = address
         self._adapter = discovery_info.source
         self._advertised_name = discovery_info.name
+        # Kept so that the scanner of the advertisement can pre-select the
+        # adapter if the connection through it fails.
+        self._discovered[address] = discovery_info
         self.context["title_placeholders"] = {
             "name": discovery_info.name or address,
             "address": address,
@@ -148,34 +152,93 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_bluetooth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Confirm the discovered device, the adapter and the password."""
+        """Confirm the discovered device and its settings password.
+
+        The BMS was found by a scanner of this installation, so that scanner
+        is used for the connection and no adapter is offered: asking the user
+        to pick the one that just reported the device only invites a wrong
+        answer. If the connection fails, the adapter is offered (default: the
+        scanner that reported the device).
+        """
         assert self._address is not None
+        if user_input is not None:
+            adapter = str(user_input.get(CONF_ADAPTER) or "")
+            # An adapter from the form of a failed attempt wins over the
+            # scanner that reported the device.
+            if adapter and adapter != self._adapter:
+                self._adapter = adapter
+                self._device_info = None
+        else:
+            self._adapter = self._discovered_source or self._adapter
+            self._password = ""
+        return await self._async_confirm(
+            "bluetooth_confirm", user_input, offer_adapter=False
+        )
+
+    async def _async_confirm(
+        self,
+        step_id: str,
+        user_input: dict[str, Any] | None,
+        *,
+        offer_adapter: bool,
+    ) -> ConfigFlowResult:
+        """Validate the password, connect and show the dialog again if it fails."""
         errors: dict[str, str] = {}
         if user_input is not None:
             password = str(user_input.get(CONF_PASSWORD) or "").strip()
-            adapter = str(user_input.get(CONF_ADAPTER) or self._adapter or "")
             if password and not password.isdigit():
                 errors["base"] = "invalid_password"
             else:
-                if password != self._password or adapter != self._adapter:
+                if password != self._password:
                     self._password = password
-                    self._adapter = adapter or None
                     self._device_info = None
                 if self._device_info is None:
                     self._device_info = await self._async_probe()
                 if self._device_info is None:
                     errors["base"] = self._probe_error or "cannot_connect"
+                    # The scanner may be out of reach or busy: let the user
+                    # choose another one.
+                    offer_adapter = True
                 else:
                     return self._async_create_entry()
         if self._password_wrong:
-            errors = errors or {}
             errors["base"] = "invalid_password"
             self._password_wrong = False
+        if not errors and self._probe_error:
+            errors["base"] = self._probe_error
         return self._async_show_form(
-            "bluetooth_confirm",
-            errors or ({"base": self._probe_error} if self._probe_error else {}),
+            step_id,
+            errors,
             self._placeholders(),
+            show_adapter=offer_adapter,
         )
+
+    def _preferred_adapter(self, address: str | None) -> str | None:
+        """Return the scanner the form starts with.
+
+        Discovery passes the scanner that reported the BMS. The manual dialog
+        keeps the last choice, otherwise the first local adapter: a proxy is
+        never preselected by guesswork.
+        """
+        if self._discovered_source:
+            return self._discovered_source
+        local = self._local_adapter_sources()
+        options = self._async_adapter_options(address)
+        if self._adapter and self._adapter in [value for value, _ in options]:
+            return self._adapter
+        for source in self._async_device_sources(address):
+            if is_local_source(source, local):
+                return source
+        for source in self._async_all_sources():
+            if is_local_source(source, local):
+                return source
+        return self._adapter
+
+    @property
+    def _discovered_source(self) -> str | None:
+        """Return the scanner that reported the BMS via bluetooth discovery."""
+        info = self._discovered.get(self._address or "")
+        return info.source if info is not None else None
 
     # ----------------------------------------------------------------- manual ---
     async def async_step_user(
@@ -188,6 +251,9 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             address = format_mac(str(user_input.get(CONF_ADDRESS) or "").strip())
             password = str(user_input.get(CONF_PASSWORD) or "").strip()
             adapter = str(user_input.get(CONF_ADAPTER) or "")
+            if not adapter:
+                # A client may leave the untouched field out: use its default.
+                adapter = self._adapter_options[0][0] if self._adapter_options else ""
             if (
                 adapter
                 and self._adapter_options
@@ -228,10 +294,17 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         step_id: str,
         errors: dict[str, str],
         placeholders: dict[str, str] | None = None,
+        *,
+        show_adapter: bool = True,
     ) -> ConfigFlowResult:
         """Show the dialog with the current values and stream updates."""
         try:
-            schema = self._build_schema(self._address, self._password)
+            schema = self._build_schema(
+                self._address,
+                self._password,
+                show_address=step_id != "bluetooth_confirm",
+                show_adapter=show_adapter,
+            )
         except NothingDiscoveredError:
             # keep the dialog: the step then offers a free text field
             schema = probatio.Schema(
@@ -269,20 +342,31 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         """Remember the password the user entered in the form."""
         self._password = password.strip()
 
-    def _build_schema(self, selected: str | None, password: str) -> probatio.Schema:
+    def _build_schema(
+        self,
+        selected: str | None,
+        password: str,
+        *,
+        show_address: bool = True,
+        show_adapter: bool = True,
+    ) -> probatio.Schema:
         """Build the form fields with device, adapter and password."""
         self._async_collect_devices()
         devices = sorted(
             self._discovered.values(),
             key=lambda info: (
-                not looks_like_jk_bms(info.name),
+                not looks_like_jk_bms(
+                    info.name, info.service_uuids or (), info.manufacturer_data
+                ),
                 (info.name or "").lower(),
             ),
         )
         schema: dict[Any, Any] = {}
         if not devices and not selected:
             raise NothingDiscoveredError
-        if self._free_address or self._attempts >= 3:
+        if not show_address:
+            pass
+        elif self._free_address or self._attempts >= 3:
             schema[probatio.Required(CONF_ADDRESS, default=selected or "")] = (
                 TextSelector()
             )
@@ -293,10 +377,17 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
                 _device_options(devices),
                 selected,
             )
-        self._adapter_options = self._async_adapter_options(selected)
+        # The scanner that reported the device wins over an earlier choice.
+        preferred = self._preferred_adapter(selected)
+        self._adapter_options = (
+            self._async_adapter_options(selected, preferred) if show_adapter else []
+        )
         if self._adapter_options:
-            schema[probatio.Optional(CONF_ADAPTER)] = _select(
-                self._adapter_options, self._adapter
+            # A missing default leaves the field empty; fall back to the first
+            # option (the scanner that reported the device or a local adapter).
+            preferred = preferred or self._adapter_options[0][0]
+            schema[probatio.Optional(CONF_ADAPTER, default=preferred)] = _select(
+                self._adapter_options, preferred
             )
         if password:
             schema[probatio.Optional(CONF_PASSWORD, default=password)] = TextSelector(
@@ -355,20 +446,23 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             sources.update(_adapter_entry_sources(registry, entry))
         return sorted(sources)
 
-    def _async_adapter_options(self, address: str | None) -> list[tuple[str, str]]:
-        """Return the adapters and proxies, the device's own source first."""
+    def _async_adapter_options(
+        self, address: str | None, preferred: str | None = None
+    ) -> list[tuple[str, str]]:
+        """Return the adapters and proxies, the preferred source first."""
+        preferred = preferred or self._adapter
         options: dict[str, str] = {}
         local = self._local_adapter_sources()
         for source in self._async_device_sources(address):
             options[source] = adapter_label(source, local)
         for source in self._async_all_sources():
             options.setdefault(source, adapter_label(source, local))
-        if self._adapter:
-            options.setdefault(self._adapter, adapter_label(self._adapter, local))
+        if preferred:
+            options.setdefault(preferred, adapter_label(preferred, local))
         return sorted(
             options.items(),
             key=lambda item: (
-                item[0] != self._adapter,
+                item[0].upper() != str(preferred or "").upper(),
                 not is_local_source(item[0], local),
                 item[0],
             ),
@@ -537,38 +631,51 @@ def _select(pairs: list[tuple[str, str]], selected: str | None) -> SelectSelecto
 
 
 def _adapter_entry_sources(registry: Any, entry: Any) -> set[str]:
-    """Return the scanner sources of one bluetooth config entry."""
+    """Return the scanner sources of one bluetooth config entry.
+
+    Home Assistant 2026.12 keeps neither the adapter name nor its MAC in the
+    config entry: ``entry.title`` is ``Realtek Bluetooth Radio
+    (A8:A0:92:DE:CD:66)`` and ``entry.unique_id`` is empty. The adapter device
+    (``hci0 (A8:A0:92:DE:CD:66)``) carries the ``hci`` name and the bluetooth
+    connection of its radio.
+    """
     sources: set[str] = set()
-    # 2026.12 stores nothing in entry.data any more; the name of the device
-    # ("hci0 (A8:A0:92:DE:CD:66)") and its bluetooth connection carry the
-    # adapter name and the MAC of the radio.
     if match := re.search(r"hci\d+", str(entry.title or "")):
         sources.add(match.group())
     if entry.unique_id:
         sources.add(str(entry.unique_id))
-    # Supported lookup instead of the deprecated registry mapping: an adapter
-    # entry is found by the bluetooth connection of its radio.
-    device = None
-    if entry.unique_id:
-        finder = getattr(registry, "async_get_device_by_connection", None)
-        if callable(finder):
-            device = finder(entry.entry_id, (CONNECTION_BLUETOOTH, entry.unique_id))
-        else:
-            device = registry.async_get_device(
-                connections={(CONNECTION_BLUETOOTH, str(entry.unique_id))}
-            )
-    if device is None:
-        return sources
-    for connection in device.connections:
-        if connection[0] == CONNECTION_BLUETOOTH:
-            sources.add(connection[1])
-            sources.add(f"{connection[1]}_adapter")
-    # Proxies have no bluetooth connection, but MAC in the name.
-    if device.name and (label_mac := _MAC_IN_TEXT.search(device.name)):
+    elif label_mac := _MAC_IN_TEXT.search(str(entry.title or "")):
         sources.add(label_mac.group())
-        if hci := re.search(r"hci\d+", device.name):
+    for device in _entry_devices(registry, entry):
+        for connection in device.connections:
+            if connection[0] == CONNECTION_BLUETOOTH:
+                sources.add(connection[1])
+                sources.add(f"{connection[1]}_adapter")
+        # Proxies have no bluetooth connection, but MAC and alias in the name.
+        if device.name and (label_mac := _MAC_IN_TEXT.search(device.name)):
+            sources.add(label_mac.group())
+        if device.name and (hci := re.search(r"hci\d+", device.name)):
             sources.add(hci.group())
     return sources
+
+
+def _entry_devices(registry: Any, entry: Any) -> list[Any]:
+    """Return the devices of a config entry without deprecated lookups."""
+    lister = getattr(registry, "async_entries_for_config_entry", None)
+    if callable(lister):
+        return list(lister(entry.entry_id))
+    if entry.unique_id and (
+        finder := getattr(registry, "async_get_device_by_connection", None)
+    ):
+        device = finder(entry.entry_id, (CONNECTION_BLUETOOTH, entry.unique_id))
+        return [device] if device is not None else []
+    if entry.unique_id:
+        # Older releases only have the mapping lookup.
+        device = registry.async_get_device(
+            connections={(CONNECTION_BLUETOOTH, str(entry.unique_id))}
+        )
+        return [device] if device is not None else []
+    return []
 
 
 def _device_options(devices: list[BluetoothServiceInfoBleak]) -> list[tuple[str, str]]:
