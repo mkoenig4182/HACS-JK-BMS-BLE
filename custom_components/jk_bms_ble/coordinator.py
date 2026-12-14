@@ -213,13 +213,13 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             self.async_update_listeners()
 
     @callback
-    def _async_mark_offline(self) -> None:
+    def _async_mark_offline(self, reason: str | None = None) -> None:
         """Mark the BMS as unavailable after the grace period."""
         self._offline_timer = None
+        self.last_error = reason or "no data"
         if not self._available:
             return
         self._available = False
-        self.last_error = "no data"
         _LOGGER.debug(
             "%s: no data for %.0fs, marked as unavailable",
             self.address,
@@ -275,72 +275,79 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
     async def _async_link_loop(self) -> None:
         """Keep the connection open and reconnect when it really drops.
 
-        The BMS beeps on every new connection, so a reconnect is only done
-        when the link is gone (not while data still flows) and at most
-        ``MAX_CONNECT_ATTEMPTS`` times. After that the integration stays quiet
-        until it is reloaded (options changed or Home Assistant restarted).
+        The BMS beeps on every new connection. A link that delivers data is
+        held open and re-established when it drops (that beeps once, the BMS
+        was awake anyway). A link that connects but stays silent is a dead
+        end: the BMS beeped for nothing, so it is not retried until the
+        integration is reloaded. A refused connection is retried at most
+        ``MAX_CONNECT_ATTEMPTS`` times.
         """
         delay = RETRY_DELAY
         while not self._stop.is_set():
             if self._connect_failures >= MAX_CONNECT_ATTEMPTS:
-                self.last_error = (
+                reason = (
                     f"gave up after {self._connect_failures} attempts, reload to retry"
                 )
+                self.last_error = reason
                 _LOGGER.warning(
                     "%s: %d connection attempts failed, staying quiet until reload",
                     self.address,
                     self._connect_failures,
                 )
+                self._async_mark_offline(reason)
                 return
             ble_device: BLEDevice | None = self._async_ble_device()
             if ble_device is None:
                 self.last_error = "device not found"
                 self._connect_failures += 1
-                _LOGGER.warning(
+                _LOGGER.debug(
                     "%s: not in reach (attempt %d of %d)",
                     self.address,
                     self._connect_failures,
                     MAX_CONNECT_ATTEMPTS,
                 )
-            else:
-                try:
-                    await self._transport.async_connect(
-                        ble_device, self.device_name, refresh_device=None
-                    )
-                except Exception as err:  # any error ends the attempt
-                    self.last_error = f"{type(err).__name__}: {err}"
-                    self._connect_failures += 1
-                    _LOGGER.warning(
-                        "%s: connect attempt %d of %d failed: %r",
-                        self.address,
-                        self._connect_failures,
-                        MAX_CONNECT_ATTEMPTS,
-                        err,
-                    )
-                else:
-                    delay = RETRY_DELAY
-                    _LOGGER.warning("%s: connected", self.address)
-                    try:
-                        await self._async_serve_connection()
-                    finally:
-                        await self._transport.async_disconnect()
-                    self._transport.last_link_had_data = self._transport.frames > 0
-                    if self._transport.last_link_had_data:
-                        # The link worked and dropped later: the BMS was awake
-                        # anyway, a new connection is fine and beeps once.
-                        self._connect_failures = 0
-                        self.connect_count += 1
-                    else:
-                        self._connect_failures += 1
-                        _LOGGER.warning(
-                            "%s: connected but no data, attempt %d of %d",
-                            self.address,
-                            self._connect_failures,
-                            MAX_CONNECT_ATTEMPTS,
-                        )
-                    self.last_error = "connection lost"
+                await self._async_sleep(delay)
+                delay = min(delay * 2, MAX_RETRY_DELAY)
+                continue
+            try:
+                await self._transport.async_connect(ble_device, self.device_name)
+            except Exception as err:  # any error ends the attempt
+                self.last_error = f"{type(err).__name__}: {err}"
+                self._connect_failures += 1
+                _LOGGER.debug(
+                    "%s: connect attempt %d of %d failed: %r",
+                    self.address,
+                    self._connect_failures,
+                    MAX_CONNECT_ATTEMPTS,
+                    err,
+                )
+                await self._async_sleep(delay)
+                delay = min(delay * 2, MAX_RETRY_DELAY)
+                continue
+            delay = RETRY_DELAY
+            _LOGGER.debug("%s: connected", self.address)
+            try:
+                await self._async_serve_connection()
+            finally:
+                await self._transport.async_disconnect()
+            self._transport.last_link_had_data = self._transport.frames > 0
+            self.connect_count += 1
+            if not self._transport.last_link_had_data:
+                # The BMS accepted the link but never sent a frame: the
+                # protocol answer is missing, a new connection makes it beep
+                # again without any gain. Stay quiet until a reload.
+                reason = "connected but no data, reload to retry"
+                self.last_error = reason
+                _LOGGER.warning(
+                    "%s: connected but no data, staying quiet until reload",
+                    self.address,
+                )
+                self._async_mark_offline(reason)
+                return
+            self._connect_failures = 0
+            self.last_error = "connection lost"
+            # The link worked and dropped: reconnect after a short pause.
             await self._async_sleep(delay)
-            delay = min(delay * 2, MAX_RETRY_DELAY)
 
     @callback
     def _async_ble_device(self) -> BLEDevice | None:

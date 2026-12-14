@@ -148,12 +148,58 @@ async def test_link_loop_gives_up_after_five_attempts(hass) -> None:
     coordinator._connect_failures = 0
     coordinator.connect_count = 0
     coordinator.last_error = None
+    coordinator._available = True
+    coordinator._offline_timer = None
+    coordinator._offline_after = 300
     coordinator._async_ble_device = _some_device
     coordinator._async_sleep = _no_sleep
+    coordinator.async_update_listeners = lambda: None
 
     await asyncio.wait_for(coordinator._async_link_loop(), 5)
     assert attempts == MAX_CONNECT_ATTEMPTS
     assert "reload" in coordinator.last_error
+    assert coordinator._available is False
+
+
+async def test_silent_link_is_not_retried(hass) -> None:
+    """A link without data made the BMS beep for nothing: no second try."""
+    connects = 0
+
+    class _Transport:
+        frames = 0
+
+        async def async_connect(self, *args, **kwargs):
+            nonlocal connects
+            connects += 1
+
+        async def async_disconnect(self):
+            return None
+
+    with patch.object(JkBmsCoordinator, "__init__", lambda self, *a, **k: None):
+        coordinator = JkBmsCoordinator.__new__(JkBmsCoordinator)
+    coordinator.address = "c8:47:80:2a:3b:51"
+    coordinator.device_name = "411122C1369"
+    coordinator.adapter = None
+    coordinator._transport = _Transport()
+    coordinator._stop = asyncio.Event()
+    coordinator._connect_failures = 0
+    coordinator.connect_count = 0
+    coordinator._available = True
+    coordinator._offline_timer = None
+    coordinator._offline_after = 300
+    coordinator.last_error = None
+    coordinator._async_ble_device = _some_device
+    coordinator._async_sleep = _no_sleep
+    coordinator.async_update_listeners = lambda: None
+
+    async def _serve() -> None:
+        return None
+
+    coordinator._async_serve_connection = _serve
+    await asyncio.wait_for(coordinator._async_link_loop(), 5)
+    assert connects == 1
+    assert coordinator._available is False
+    assert "no data" in coordinator.last_error
 
 
 def test_transport_has_no_hidden_retries() -> None:

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import pathlib
-from functools import lru_cache
 
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -13,8 +12,7 @@ from .const import DOMAIN, MANUFACTURER
 from .coordinator import JkBmsConfigEntry, JkBmsCoordinator
 
 
-@lru_cache(maxsize=1)
-def _object_id_bases() -> dict[str, str]:
+def _read_object_id_bases() -> dict[str, str]:
     """Return the stored name of every entity, independent of the language.
 
     Home Assistant derives the entity id from the localised name unless the
@@ -34,6 +32,11 @@ def _object_id_bases() -> dict[str, str]:
     return bases
 
 
+# Read once at import time: the entities are created inside the event loop, a
+# file read there is a blocking call.
+OBJECT_ID_BASES: dict[str, str] = _read_object_id_bases()
+
+
 class JkBmsEntity(CoordinatorEntity[JkBmsCoordinator]):
     """Base entity of a JK BMS."""
 
@@ -51,7 +54,7 @@ class JkBmsEntity(CoordinatorEntity[JkBmsCoordinator]):
         # The entity id is built from this name (with the device name in
         # front). Derived from the stored translation, so it does not depend on
         # the language and never falls back to a device class name.
-        base = _object_id_bases().get(key)
+        base = OBJECT_ID_BASES.get(key)
         if base:
             self._attr_object_id_base = base
 

@@ -299,7 +299,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
 def _cell_voltage(index: int) -> JkBmsSensorDescription:
     return JkBmsSensorDescription(
         key=f"cell_voltage_{index + 1}",
-        name=f"Cell Volt {index + 1}",
+        translation_key=f"cell_voltage_{index + 1}",
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
@@ -313,7 +313,7 @@ def _cell_voltage(index: int) -> JkBmsSensorDescription:
 def _cell_resistance(index: int) -> JkBmsSensorDescription:
     return JkBmsSensorDescription(
         key=f"cell_resistance_{index + 1}",
-        name=f"Cell Resistance {index + 1}",
+        translation_key=f"cell_resistance_{index + 1}",
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="Ω",
         suggested_display_precision=4,

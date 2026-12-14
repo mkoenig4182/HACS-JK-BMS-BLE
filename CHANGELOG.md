@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.1
+
+- **Kein Verbindungs-Loop mehr:** eine Verbindung, die steht aber keine Daten
+  liefert, beendet die Integration dauerhaft (bis zum Reload). Vorher wurde
+  nach dem Stale-Timeout erneut verbunden – das BMS piepte endlos
+- Bei Abbruch einer funktionierenden Verbindung wird nach kurzer Pause neu
+  verbunden (ein Piep, BMS war ohnehin wach)
+- Blockierendes Datei-Lesen behoben: die Object-ID-Namen werden beim Import
+  geladen, nicht im Event-Loop
+- Zell-/Widerstandssensoren nutzen `translation_key` (IDs mit Seriennummer)
+
 ## 0.6.0
 
 - **Entity-IDs einheitlich:** der Object-ID-Basisname kommt aus der
