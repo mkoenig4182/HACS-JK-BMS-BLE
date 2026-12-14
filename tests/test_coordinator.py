@@ -79,15 +79,13 @@ def test_offline_grace_period() -> None:
 
 
 def test_local_adapter_label() -> None:
-    """The local adapter is called Bluetooth (hci0), even with its MAC."""
+    """The local adapter is called Bluetooth, even when listed with its MAC."""
     assert config_flow._is_local("hci0")
     assert config_flow._is_local("hci0_adapter")
     assert config_flow._is_local("a8:a0:92:de:cd:66_adapter")
     assert not config_flow._is_local("30:c9:22:ef:1e:e2")
-    assert config_flow._adapter_label(None, "hci0") == "Bluetooth (hci0)"
-    assert config_flow._adapter_label(None, "a8:a0:92:de:cd:66_adapter") == (
-        "Bluetooth (hci0)"
-    )
+    assert config_flow._adapter_label(None, "hci0") == "Bluetooth"
+    assert config_flow._adapter_label(None, "a8:a0:92:de:cd:66_adapter") == "Bluetooth"
     assert config_flow._adapter_label(None, "30:c9:22:ef:1e:e2") == (
         "Bluetooth-Proxy (30:c9:22:ef:1e:e2)"
     )

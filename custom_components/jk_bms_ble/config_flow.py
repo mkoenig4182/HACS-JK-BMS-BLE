@@ -433,8 +433,8 @@ def _select(pairs: list[tuple[str, str]], selected: str | None) -> SelectSelecto
 def _is_local(source: str) -> bool:
     """Return True for a local adapter source.
 
-    The first adapter is bound to the MAC of the radio
-    (``a8:a0:92:de:cd:66_adapter``), further ones are named ``hci1_adapter``.
+    Home Assistant binds the adapter to its MAC (``a8:a0:92:de:cd:66_adapter``),
+    older releases and some proxies use ``hci0`` / ``hci0_adapter``.
     """
     if re.fullmatch(r"hci\d+", source):
         return True
@@ -444,7 +444,7 @@ def _is_local(source: str) -> bool:
 def _adapter_label(hass: Any, source: str) -> str:
     """Label a scanner source as local adapter or proxy."""
     if _is_local(source):
-        return "Bluetooth (hci0)"
+        return "Bluetooth"
     return f"Bluetooth-Proxy ({source})"
 
 

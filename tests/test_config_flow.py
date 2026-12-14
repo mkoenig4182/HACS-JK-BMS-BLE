@@ -352,7 +352,7 @@ async def test_adapter_options_and_labels(hass: HomeAssistant) -> None:
     fields = _fields(result["data_schema"])
     options = fields[CONF_ADAPTER].config["options"]
     assert [option["value"] for option in options] == [LOCAL_SOURCE, PROXY_SOURCE]
-    assert options[0]["label"] == "Bluetooth (hci0)"
+    assert options[0]["label"] == "Bluetooth"
     assert options[1]["label"] == f"Bluetooth-Proxy ({PROXY_SOURCE})"
     assert fields[CONF_ADDRESS].config["options"][0]["label"].startswith("JK_B2A8S20P")
 
