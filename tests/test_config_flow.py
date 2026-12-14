@@ -404,14 +404,12 @@ class FakeRegistry:
         self.batmon_devices: list[FakeDevice] = []
         self.known_connections: set[str] = {self._local}
 
-    def async_get_device(self, identifiers=None, connections=None) -> FakeDevice:
-        """Return the devices by the bluetooth config entry (an identifier)."""
-        if identifiers and identifiers:
-            connection = next(iter(identifiers))[1]
-            if connection in self.known_connections:
-                return FakeDevice({("bluetooth", connection)})
-            return None
-        return FakeDevice(set())
+    def async_get_device_by_connection(self, connections=None) -> FakeDevice:
+        """Return the device with a bluetooth connection."""
+        connection = next(iter(connections))[1]
+        if connection in self.known_connections:
+            return FakeDevice({("bluetooth", connection)})
+        return None
 
     def get_devices_for_config_entry_id(self, entry_id: str):
         """Return the devices of a config entry."""

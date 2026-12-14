@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.4
+
+- `device_registry.async_get_device` ist nicht mehr im Gebrauch (ab Home
+  Assistant 2027.8 entfernt); die Integration sucht Geräte über eine Funktion,
+  die auch in HA 2026.12 vorhanden ist
+- Ausführlichere Debug-Ausgaben beim Einrichten: Adapterquellen, Gerätequellen
+  und das gewählte Bluetooth-Gerät
+- Geräteliste zeigt nur noch Geräte der Bluetooth-Integration (Adapter dieses
+  Hosts oder bereits registriert), nicht jedes Advertisement
+
 ## 0.3.3
 
 - Debug-Ausgaben im Einrichtungsdialog (Adapter, erkannte Scanner, Geräteauswahl)

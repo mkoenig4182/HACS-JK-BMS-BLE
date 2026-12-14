@@ -76,6 +76,23 @@ def looks_like_jk_bms(name: str | None) -> bool:
     return bool(name) and name.upper().startswith(MANUFACTURER_KEYS)
 
 
+def _devices_with_connection(hass: Any, address: str) -> list[Any]:
+    """Return the devices that are connected to a bluetooth address."""
+    registry = async_get_device_registry(hass)
+    connection = (CONNECTION_BLUETOOTH, format_mac(address))
+    # ``async_get_device`` is deprecated: identifiers and connections are no
+    # longer unique across config entries (removed in Home Assistant 2027.8).
+    getter = getattr(registry, "async_get_device_by_connection", None)
+    if getter is not None:
+        found = getter({connection})
+        return [found] if found is not None else []
+    return [
+        device
+        for device in registry.devices.values()
+        if connection in device.connections
+    ]
+
+
 def _is_bluetooth_device(
     hass: Any,
     info: BluetoothServiceInfoBleak,
@@ -83,15 +100,14 @@ def _is_bluetooth_device(
 ) -> bool:
     """Return True for a device in use by the bluetooth integration.
 
-    That are devices visible through the adapters of this host, devices that
-    already have a bluetooth config entry, and devices a bluetooth discoverer
-    has started a setup for (HA 2026). Everything else in the air is not offered.
+    That are devices visible through the adapters of this host and devices that
+    already have a bluetooth config entry. Everything else in the air is not
+    offered.
     """
     address = format_mac(info.address)
     if info.source in local_sources:
         return True
-    registry = async_get_device_registry(hass)
-    return registry.async_get_device({(CONNECTION_BLUETOOTH, address)}) is not None
+    return bool(_devices_with_connection(hass, address))
 
 
 class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -185,6 +201,11 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
                 and self._adapter_options
                 and not _is_option(adapter, self._adapter_options)
             ):
+                _LOGGER.debug(
+                    "Adapter %s is not offered (%s), ignoring it",
+                    adapter,
+                    self._adapter_options,
+                )
                 adapter = ""
             await self.async_set_unique_id(address)
             self._abort_if_unique_id_configured()
@@ -310,6 +331,14 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         for info in async_discovered_service_info(self.hass, connectable=False):
             devices.setdefault(format_mac(info.address), info)
         local_sources = self._local_adapter_sources()
+        _LOGGER.debug(
+            "Adapter sources: %s, device sources: %s, devices: %s",
+            sorted(local_sources),
+            sorted({info.source for info in devices.values()}),
+            sorted(
+                (address, info.source, info.name) for address, info in devices.items()
+            ),
+        )
         # Devices that are set up via bluetooth, discovered by it, or visible
         # through the adapters of this host. BMS units of other integrations
         # (Batmon and similar) are offered as well.
@@ -363,16 +392,19 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             address = str(entry.data.get(CONF_ADDRESS, ""))
             if not address:
                 continue
-            # Every bluetooth entry has a config entry as its identifier,
-            # adapters additionally carry the MAC of the radio.
-            device = registry.async_get_device({(DOMAIN_BLUETOOTH, entry.entry_id)})
-            if device is None or not device.connections:
+            # Adapters carry the MAC of the radio, proxies only the ESPHost MAC.
+            devices = get_devices_for_config_entry_id(registry, entry.entry_id)
+            radios = [
+                connection[1]
+                for device in devices
+                for connection in device.connections
+                if connection[0] == CONNECTION_BLUETOOTH
+            ]
+            if not radios:
                 continue
             sources.add(f"hci{entry.data.get('hci', 0)}")
-            for connection in device.connections:
-                if connection[0] == CONNECTION_BLUETOOTH:
-                    sources.add(f"{connection[1]}_adapter")
-        return sources
+            sources.update(f"{radio}_adapter" for radio in radios)
+        return sorted(sources)
 
     def _async_adapter_options(self, address: str | None) -> list[tuple[str, str]]:
         """Return the adapters and proxies, the device's own source first."""
@@ -459,6 +491,12 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         # Any advertising path is good enough: blocking a setup only because the
         # chosen adapter has no fresh advertisement helps nobody.
         ble_device = _async_ble_device(self.hass, self._address, None)
+        _LOGGER.debug(
+            "Setup of %s via %s: BluetoothScannerDevice %s",
+            self._address,
+            self._adapter,
+            ble_device,
+        )
         if ble_device is None:
             _LOGGER.debug(
                 "%s is not advertised by any scanner right now",
