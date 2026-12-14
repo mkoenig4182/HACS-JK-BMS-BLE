@@ -58,6 +58,8 @@ _LOGGER = logging.getLogger(__name__)
 ADAPTER_SOURCE_SUFFIX = "_adapter"
 # Service of the notification characteristic of a JK BMS.
 JK_SERVICE_UUID = "0000ffe0-0000-1000-8000-00805f9b34fb"
+_HCI = re.compile(r"hci\d+")
+_MAC = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", re.IGNORECASE)
 DOMAIN_BLUETOOTH = "bluetooth"
 
 
@@ -72,6 +74,24 @@ class InvalidAdapterError(ValueError):
 def looks_like_jk_bms(name: str | None) -> bool:
     """Return True if an advertised name belongs to a JK BMS."""
     return bool(name) and name.upper().startswith(MANUFACTURER_KEYS)
+
+
+def _is_bluetooth_device(
+    hass: Any,
+    info: BluetoothServiceInfoBleak,
+    local_sources: set[str],
+) -> bool:
+    """Return True for a device in use by the bluetooth integration.
+
+    That are devices visible through the adapters of this host, devices that
+    already have a bluetooth config entry, and devices a bluetooth discoverer
+    has started a setup for (HA 2026). Everything else in the air is not offered.
+    """
+    address = format_mac(info.address)
+    if info.source in local_sources:
+        return True
+    registry = async_get_device_registry(hass)
+    return registry.async_get_device({(CONNECTION_BLUETOOTH, address)}) is not None
 
 
 class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -289,13 +309,16 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         devices: dict[str, BluetoothServiceInfoBleak] = dict(connectable)
         for info in async_discovered_service_info(self.hass, connectable=False):
             devices.setdefault(format_mac(info.address), info)
-        # Devices of other integrations that carry a BMS name or show the
-        # vendor service in their advertisements (Batmon and similar).
+        local_sources = self._local_adapter_sources()
+        # Devices that are set up via bluetooth, discovered by it, or visible
+        # through the adapters of this host. BMS units of other integrations
+        # (Batmon and similar) are offered as well.
         selectable = self._bms_addresses(configured) | {
             address
             for address, info in devices.items()
             if looks_like_jk_bms(info.name)
             or JK_SERVICE_UUID in (info.service_uuids or ())
+            or _is_bluetooth_device(self.hass, info, local_sources)
         }
         self._discovered = {
             address: info
@@ -515,7 +538,7 @@ def _is_local(source: str) -> bool:
     Home Assistant binds the adapter to its MAC (``a8:a0:92:de:cd:66_adapter``),
     older releases and some proxies use ``hci0`` / ``hci0_adapter``.
     """
-    if re.fullmatch(r"hci\d+", source):
+    if _HCI.fullmatch(source):
         return True
     return source.endswith(ADAPTER_SOURCE_SUFFIX)
 

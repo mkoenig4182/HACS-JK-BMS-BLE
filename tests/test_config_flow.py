@@ -400,14 +400,17 @@ class FakeRegistry:
 
     def __init__(self, local: str) -> None:
         """Store the MAC of the local adapter."""
-        self._local = local
+        self._local = format_mac(local.replace("_adapter", ""))
         self.batmon_devices: list[FakeDevice] = []
+        self.known_connections: set[str] = {self._local}
 
     def async_get_device(self, identifiers=None, connections=None) -> FakeDevice:
         """Return the devices by the bluetooth config entry (an identifier)."""
-        _domain, entry_id = next(iter(identifiers))
-        if entry_id == "bt-adapter":
-            return FakeDevice({("bluetooth", self._local.replace("_adapter", ""))})
+        if identifiers and identifiers:
+            connection = next(iter(identifiers))[1]
+            if connection in self.known_connections:
+                return FakeDevice({("bluetooth", connection)})
+            return None
         return FakeDevice(set())
 
     def get_devices_for_config_entry_id(self, entry_id: str):
@@ -506,7 +509,7 @@ async def test_devices_of_other_integrations_are_offered(
     ):
         assert flow._async_collect_devices() is True
     assert list(flow._discovered) == [address.lower()]
-    # the unknown device of the same advertisement list is not offered
+    # a device that no integration knows and no local adapter saw is not offered
     assert format_mac(unknown.address) not in flow._discovered
 
 

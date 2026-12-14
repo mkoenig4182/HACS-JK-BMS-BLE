@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.3
+
+- Debug-Ausgaben im Einrichtungsdialog (Adapter, erkannte Scanner, Geräteauswahl)
+  für die Fehlersuche per Protokoll
+
 ## 0.3.2
 
 - Einrichtung zeigt immer ein Formular: ohne sichtbares Gerät gibt es ein
