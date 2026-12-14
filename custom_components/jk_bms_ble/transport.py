@@ -38,6 +38,9 @@ _LOGGER = logging.getLogger(__name__)
 
 # The BMS answers every command with this frame type.
 ACK_TIMEOUT: Final = 5.0
+# Connection attempts per link, with a pause in between.
+CONNECT_ATTEMPTS: Final = 3
+CONNECT_RETRY_DELAY: Final = 4.0
 
 
 def _uuid_matches(uuid: str, expected: str) -> bool:
@@ -94,15 +97,35 @@ class JkBmsTransport:
         """Connect, subscribe to the data characteristic and start the stream."""
         if self.connected:
             return
-        self._client = await establish_connection(
-            BleakClientWithServiceCache,
-            ble_device,
-            name or ble_device.address,
-            max_attempts=1,
-            disconnected_callback=disconnected_callback,
-            use_services_cache=True,
-            timeout=CONNECT_TIMEOUT,
-        )
+        # The BMS accepts one central only: when the JK app or another
+        # integration still holds the link, BlueZ answers with "Unlikely Error"
+        # or the attempt times out. A few spaced attempts cover the moment the
+        # other client lets go.
+        last_error: Exception = BleakError("Connection failed")
+        for attempt in range(CONNECT_ATTEMPTS):
+            try:
+                self._client = await establish_connection(
+                    BleakClientWithServiceCache,
+                    ble_device,
+                    name or ble_device.address,
+                    max_attempts=1,
+                    disconnected_callback=disconnected_callback,
+                    use_services_cache=True,
+                    timeout=CONNECT_TIMEOUT,
+                )
+                break
+            except (BleakError, TimeoutError) as err:
+                last_error = err
+                _LOGGER.debug(
+                    "Connect attempt %d/%d failed: %r",
+                    attempt + 1,
+                    CONNECT_ATTEMPTS,
+                    err,
+                )
+                if attempt + 1 < CONNECT_ATTEMPTS:
+                    await asyncio.sleep(CONNECT_RETRY_DELAY)
+        else:
+            raise last_error
         self._assembler.reset()
         await self._async_subscribe()
         await self.async_send(CMD_DEVICE_INFO)

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.6
+
+- Verbindungsaufbau mit bis zu 3 Versuchen im Abstand von 4 s: hält die
+  JK-App oder ein anderes Programm das BMS noch, wird kurz gewartet statt
+  5 Minuten Pause zu machen
+- Fehlversuche stehen nur noch im Debug-Log, die erfolgreiche Verbindung
+  bleibt als Warnung sichtbar
+
 ## 0.4.5
 
 - Fehlerbehebung: der Verbindungsaufbau nach einem abgelehnten Versuch wurde
