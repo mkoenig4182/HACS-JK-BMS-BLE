@@ -55,7 +55,9 @@ class FakeTransport(JkBmsTransport):
         """Report the fake link state."""
         return self._is_connected
 
-    async def async_connect(self, ble_device, name=None, disconnected_callback=None):
+    async def async_connect(
+        self, ble_device, name=None, disconnected_callback=None, refresh_device=None
+    ):
         """Simulate a connect and the handshake frames."""
         self._is_connected = True
         for frame in (self._info, self._settings, self._cell_data):

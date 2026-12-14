@@ -340,7 +340,16 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
                 sources.add(match.group())
             if entry.unique_id:
                 sources.add(str(entry.unique_id))
-            devices = registry.devices.get_devices_for_config_entry_id(entry.entry_id)
+            # Supported lookup instead of the deprecated registry mapping: an
+            # adapter entry is found by the bluetooth connection of its radio.
+            device = (
+                registry.async_get_device(
+                    connections={(CONNECTION_BLUETOOTH, str(entry.unique_id))}
+                )
+                if entry.unique_id
+                else None
+            )
+            devices = [device] if device is not None else []
             for device in devices:
                 for connection in device.connections:
                     if connection[0] == CONNECTION_BLUETOOTH:

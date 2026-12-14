@@ -29,7 +29,7 @@ MIN_OFFLINE_AFTER: Final = 1
 MAX_OFFLINE_AFTER: Final = 120
 
 # Connection handling.
-CONNECT_TIMEOUT: Final = 20.0
+CONNECT_TIMEOUT: Final = 25.0
 HANDSHAKE_TIMEOUT: Final = 20.0
 # Without a valid frame for this long the link is considered dead.
 STALE_TIMEOUT_PERSISTENT: Final = 90.0

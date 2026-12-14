@@ -52,6 +52,21 @@ async def async_unload_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> bo
     return unload_ok
 
 
+def _async_own_devices(hass: HomeAssistant, entry: ConfigEntry) -> list[dr.DeviceEntry]:
+    """Return the devices of this entry.
+
+    ``async_get_device`` with identifiers is the supported lookup; the
+    registry mapping was deprecated in Home Assistant 2026.12.
+    """
+    registry = dr.async_get(hass)
+    device = registry.async_get_device(
+        identifiers={(DOMAIN, format_mac(entry.data[CONF_ADDRESS]))}
+    )
+    if device is None or entry.entry_id not in device.config_entries:
+        return []
+    return [device]
+
+
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Prepare the entities of an older version for the batmon names."""
     if entry.version > 2:
@@ -65,9 +80,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         for item in er.async_entries_for_config_entry(registry, entry.entry_id):
             registry.async_remove(item.entity_id)
         device_registry = dr.async_get(hass)
-        for device in device_registry.devices.get_devices_for_config_entry_id(
-            entry.entry_id
-        ):
+        for device in _async_own_devices(hass, entry):
             # The device is named after its serial number now; an unnamed or
             # old named device gets the serial, a name of the user stays.
             if device.name_by_user is None and device.serial_number:
@@ -95,19 +108,9 @@ def _async_update_device(
     if info is None:
         return
     device_registry = dr.async_get(hass)
-    # Only the devices of this entry are searched: identifiers and connections
-    # are not unique across entries any more (old batmon devices carry the same
-    # bluetooth address in their identifiers).
-    device = next(
-        (
-            item
-            for item in device_registry.devices.get_devices_for_config_entry_id(
-                entry.entry_id
-            )
-            if (DOMAIN, coordinator.address) in item.identifiers
-        ),
-        None,
-    )
+    # The identifier of this entry only: connections are not unique across
+    # entries (an old batmon device carries the same bluetooth address).
+    device = next(iter(_async_own_devices(hass, entry)), None)
     if device is None:
         return
     changes: dict[str, str] = {}

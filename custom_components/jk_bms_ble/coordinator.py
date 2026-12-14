@@ -281,7 +281,11 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
                 _LOGGER.warning("%s: not in reach", self.address)
             else:
                 try:
-                    await self._transport.async_connect(ble_device, self.device_name)
+                    await self._transport.async_connect(
+                        ble_device,
+                        self.device_name,
+                        refresh_device=self._async_ble_device,
+                    )
                 except Exception as err:  # any error ends the attempt
                     self.last_error = f"{type(err).__name__}: {err}"
                     _LOGGER.warning(

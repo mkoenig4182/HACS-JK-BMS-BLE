@@ -638,7 +638,7 @@ async def test_adapter_label_without_entry_data(hass: HomeAssistant) -> None:
         title="Realtek Bluetooth Radio (A8:A0:92:DE:CD:66)",
         data={},
         source=config_entries.SOURCE_INTEGRATION_DISCOVERY,
-        unique_id=None,
+        unique_id="A8:A0:92:DE:CD:66",
         discovery_keys={},
         options={},
         subentries_data={},

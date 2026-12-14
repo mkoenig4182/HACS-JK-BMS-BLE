@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.3
+
+- Verbindungsaufbau robuster: bis zu 3 Versuche pro Link, jeder Versuch mit
+  3 Versuchen des Retry-Helfers, 25 s Timeout und frischer Werbung
+  (`ble_device_callback`) – behebt `Unlikely Error` beim ersten GATT-Zugriff
+- Adaptererkennung nutzt die unterstützte Gerätesuche statt der in HA 2026.12
+  veralteten Registry-Map
+- Gerätesuche der Integration nach Identifier (nicht mehr über `connections`),
+  dadurch keine Verwechslung mit alten Batmon-Geräten
+
 ## 0.5.2
 
 - **Entity-IDs korrigiert:** die Entitäten tragen jetzt `translation_key` statt

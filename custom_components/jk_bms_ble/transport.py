@@ -41,6 +41,8 @@ ACK_TIMEOUT: Final = 5.0
 # Connection attempts per link, with a pause in between.
 CONNECT_ATTEMPTS: Final = 3
 CONNECT_RETRY_DELAY: Final = 4.0
+# Attempts of the retry helper per outer attempt.
+CONNECT_MAX_ATTEMPTS: Final = 3
 
 
 def _uuid_matches(uuid: str, expected: str) -> bool:
@@ -93,14 +95,21 @@ class JkBmsTransport:
         ble_device: BLEDevice,
         name: str | None = None,
         disconnected_callback: Callable[[Any], None] | None = None,
+        refresh_device: Callable[[], BLEDevice | None] | None = None,
     ) -> None:
-        """Connect, subscribe to the data characteristic and start the stream."""
+        """Connect, subscribe to the data characteristic and start the stream.
+
+        ``refresh_device`` supplies a fresh advertisement for the next retry
+        (the address may have been resolved to a scanner that is out of
+        reach while another one still hears the BMS).
+        """
         if self.connected:
             return
         # The BMS accepts one central only: when the JK app or another
         # integration still holds the link, BlueZ answers with "Unlikely Error"
-        # or the attempt times out. A few spaced attempts cover the moment the
-        # other client lets go.
+        # or the attempt times out. The retry helper covers short dropouts on
+        # its own, the outer loop covers a transient "Unlikely Error" of the
+        # GATT layer on the first access.
         last_error: Exception = BleakError("Connection failed")
         for attempt in range(CONNECT_ATTEMPTS):
             try:
@@ -108,9 +117,10 @@ class JkBmsTransport:
                     BleakClientWithServiceCache,
                     ble_device,
                     name or ble_device.address,
-                    max_attempts=1,
+                    max_attempts=CONNECT_MAX_ATTEMPTS,
                     disconnected_callback=disconnected_callback,
                     use_services_cache=True,
+                    ble_device_callback=refresh_device,
                     timeout=CONNECT_TIMEOUT,
                 )
                 break
