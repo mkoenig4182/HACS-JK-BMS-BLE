@@ -416,87 +416,53 @@ class FakeRegistry:
         return self
 
 
-async def test_devices_of_other_integrations_are_offered(
-    hass: HomeAssistant, bluetooth_entries: None
-) -> None:
-    """A BMS known by another integration is selectable even without its name."""
-    address = "C8:47:80:2A:3B:51"
-    info = build_service_info(address=address, name="411122C1369")
-    tv_address = format_mac("11:22:33:44:55:66")
-    tv = AdvertisementData(
-        local_name="TV",
-        manufacturer_data={},
-        service_data={},
-        service_uuids=[],
-        tx_power=-40,
-        rssi=-60,
-        platform_data=(),
-    )
-    unknown = BluetoothServiceInfoBleak(
+async def test_only_bms_units_are_offered(hass: HomeAssistant) -> None:
+    """The device list offers JK BMS units only, never other devices in the air."""
+    bms = build_service_info(address="C8:47:80:2A:3B:51", name="411122C1369")
+    tv = BluetoothServiceInfoBleak(
         "TV",
-        tv_address,
+        format_mac("11:22:33:44:55:66"),
         -60,
         {},
         {},
         [],
         LOCAL_SOURCE,
-        BLEDevice(tv_address, "TV", None),
-        tv,
+        BLEDevice(format_mac("11:22:33:44:55:66"), "TV", None),
+        AdvertisementData(
+            local_name="TV",
+            manufacturer_data={},
+            service_data={},
+            service_uuids=[],
+            tx_power=-40,
+            rssi=-60,
+            platform_data=(),
+        ),
         True,
         0.0,
         -60,
     )
-    flow = config_flow.JkBmsConfigFlow()
-    flow.hass = hass
-    flow.context = {"source": config_entries.SOURCE_USER}
-    devices_seen = {
-        format_mac(info.address): info,
-        format_mac(unknown.address): unknown,
-    }
-    fake = FakeRegistry(LOCAL_SOURCE)
-    fake.batmon_devices = [
-        FakeDevice(
-            {("bluetooth", address.lower())},
-            manufacturer="JK BMS (Jikong)",
-            model="JK_B2A8S20P",
-        )
-    ]
-    # a running entry of another integration (Batmon) owns the BMS device
-    hass.config_entries._entries["batmon-entry"] = config_entries.ConfigEntry(
-        version=1,
-        minor_version=1,
-        domain="batmon",
-        title="Batmon",
-        data={},
-        source=config_entries.SOURCE_USER,
-        unique_id="batmon",
-        discovery_keys={},
-        options={},
-        subentries_data={},
-    )
-
     with (
-        patch.object(config_flow, "async_get_device_registry", new=lambda hass: fake),
-        patch.object(
-            config_flow,
-            "async_discovered_service_info",
-            new=lambda hass, connectable=True: (
-                list(devices_seen.values()) if not connectable else []
-            ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_discovered_service_info",
+            side_effect=lambda hass, connectable=True: [bms, tv] if connectable else [],
         ),
-        patch.object(
-            config_flow, "async_scanner_devices_by_address", new=lambda *a: []
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_current_scanners",
+            return_value=[type("Scanner", (), {"source": LOCAL_SOURCE})()],
         ),
-        patch.object(
-            config_flow,
-            "async_current_scanners",
-            new=lambda hass: [type("Scanner", (), {"source": LOCAL_SOURCE})()],
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_get_device_registry",
+            return_value=FakeRegistry(LOCAL_SOURCE),
         ),
     ):
-        assert flow._async_collect_devices() is True
-    assert list(flow._discovered) == [address.lower()]
-    # a device that no integration knows and no local adapter saw is not offered
-    assert format_mac(unknown.address) not in flow._discovered
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+    assert result["type"] is FlowResultType.FORM, result
+    options = _fields(result["data_schema"])[CONF_ADDRESS].config["options"]
+    assert [(option["value"], option["label"]) for option in options] == [
+        ("c8:47:80:2a:3b:51", "411122C1369 (c8:47:80:2a:3b:51)")
+    ]
 
 
 async def test_local_adapter_is_labelled_alongside_a_proxy(

@@ -24,9 +24,6 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, format_mac
 from homeassistant.helpers.device_registry import (
-    async_entries_for_config_entry as devices_of_entry,
-)
-from homeassistant.helpers.device_registry import (
     async_get as async_get_device_registry,
 )
 from homeassistant.helpers.selector import (
@@ -45,7 +42,6 @@ from .const import (
     CONF_PASSWORD,
     DOMAIN,
     HANDSHAKE_TIMEOUT,
-    MANUFACTURER,
     MANUFACTURER_KEYS,
     PASSWORD_CHECK_TIMEOUT,
 )
@@ -74,38 +70,6 @@ class InvalidAdapterError(ValueError):
 def looks_like_jk_bms(name: str | None) -> bool:
     """Return True if an advertised name belongs to a JK BMS."""
     return bool(name) and name.upper().startswith(MANUFACTURER_KEYS)
-
-
-def _device_has_connection(hass: Any, address: str) -> bool:
-    """Return True if an integration registered a device for a bluetooth address.
-
-    The device registry keeps one entry per connection, so a configuration
-    entry that has no device for the address means it is unknown.
-    """
-    registry = async_get_device_registry(hass)
-    connection = (CONNECTION_BLUETOOTH, format_mac(address))
-    for entry in hass.config_entries.async_entries():
-        for device in devices_of_entry(registry, entry.entry_id):
-            if connection in device.connections:
-                return True
-    return False
-
-
-def _is_bluetooth_device(
-    hass: Any,
-    info: BluetoothServiceInfoBleak,
-    local_sources: set[str],
-) -> bool:
-    """Return True for a device in use by the bluetooth integration.
-
-    That are devices visible through the adapters of this host and devices that
-    already have a bluetooth config entry. Everything else in the air is not
-    offered.
-    """
-    address = format_mac(info.address)
-    if info.source in local_sources:
-        return True
-    return _device_has_connection(hass, address)
 
 
 class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -318,69 +282,33 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         return probatio.Schema(schema)
 
     def _async_collect_devices(self) -> bool:
-        """Collect every discovered device (not only the connectable ones).
+        """Collect the BMS units that are in reach (connectable or not).
 
         The BMS stops advertising while another client is connected, so it may
-        be listed as non-connectable right now; the flow then asks for a fresh
-        advertisement before it connects.
+        be listed as non-connectable right now. Other devices of the radio are
+        not offered; a BMS that is unknown is typed in by hand.
         """
         configured = {
             str(entry.unique_id).lower() for entry in self._async_current_entries()
         }
-        connectable: dict[str, BluetoothServiceInfoBleak] = {
-            format_mac(info.address): info
-            for info in async_discovered_service_info(self.hass, connectable=True)
-        }
-        devices: dict[str, BluetoothServiceInfoBleak] = dict(connectable)
-        for info in async_discovered_service_info(self.hass, connectable=False):
-            devices.setdefault(format_mac(info.address), info)
-        local_sources = self._local_adapter_sources()
-        _LOGGER.debug(
-            "Adapter sources: %s, device sources: %s, devices: %s",
-            sorted(local_sources),
-            sorted({info.source for info in devices.values()}),
-            sorted(
-                (address, info.source, info.name) for address, info in devices.items()
-            ),
-        )
-        # Devices that are set up via bluetooth, discovered by it, or visible
-        # through the adapters of this host. BMS units of other integrations
-        # (Batmon and similar) are offered as well.
-        selectable = self._bms_addresses(configured) | {
-            address
-            for address, info in devices.items()
-            if looks_like_jk_bms(info.name)
-            or JK_SERVICE_UUID in (info.service_uuids or ())
-            or _is_bluetooth_device(self.hass, info, local_sources)
-        }
-        self._discovered = {
-            address: info
-            for address, info in devices.items()
-            if (address in connectable or address in selectable)
-            and address not in configured
-        }
-        return bool(self._discovered)
-
-    def _bms_addresses(self, configured: set[str]) -> set[str]:
-        """Return the addresses of JK BMS devices of other integrations."""
-        found: set[str] = set()
-        registry = async_get_device_registry(self.hass)
-        devices = (
-            device
-            for entry in self._async_current_entries()
-            for device in devices_of_entry(registry, entry.entry_id)
-        )
-        for device in devices:
-            if MANUFACTURER.lower() not in (device.manufacturer or "").lower() and (
-                not looks_like_jk_bms(device.model)
+        devices: dict[str, BluetoothServiceInfoBleak] = {}
+        for connectable in (True, False):
+            for info in async_discovered_service_info(
+                self.hass, connectable=connectable
             ):
-                continue
-            for domain, value in device.connections:
-                if domain == CONNECTION_BLUETOOTH:
-                    address = format_mac(value)
-                    if address not in configured:
-                        found.add(address)
-        return found
+                address = format_mac(info.address)
+                if address in configured:
+                    continue
+                if looks_like_jk_bms(info.name) or JK_SERVICE_UUID in (
+                    info.service_uuids or ()
+                ):
+                    devices.setdefault(address, info)
+        self._discovered = devices
+        _LOGGER.debug(
+            "Offered BMS units: %s",
+            sorted((address, info.name) for address, info in devices.items()),
+        )
+        return bool(self._discovered)
 
     def _local_adapter_sources(self) -> set[str]:
         """Return the scanner sources of the bluetooth adapters of this host.

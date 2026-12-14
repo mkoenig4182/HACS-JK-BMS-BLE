@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Einrichtung zeigt **nur** JK-BMS-Geräte (Name `JK_*` oder JK-Dienst), keine
+  anderen Geräte im Funkbereich mehr
+- Kein Gerät sichtbar → Adresse als Textfeld eintragen; nach einem Fehlversuch
+  bleibt das Textfeld stehen (keine endlos ladende Auswahlliste)
+- Diagnose zählt keine fremden Geräte mehr auf
+
 ## 0.3.9
 
 - Rettungsnetz für den Einrichtungsdialog: nach einem Fehlversuch (oder nach
