@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Adapter-Erkennung über die Geräte der Bluetooth-Einträge: nur Einträge mit
+  Bluetooth-Verbindung gelten als lokaler Adapter, Proxys nie. Der lokale
+  Adapter heißt dadurch auch neben einem Proxy `Bluetooth`
+
 ## 0.2.9
 
 - Adapter-Erkennung richtiggestellt: nur die Geräte der Bluetooth-Konfiguration

@@ -395,11 +395,11 @@ class FakeRegistry:
         self._local = local
 
     def async_get_device(self, identifiers=None, connections=None) -> FakeDevice:
-        """Return the device of an adapter entry, proxies have none."""
+        """Return the devices by the bluetooth config entry (an identifier)."""
         _domain, entry_id = next(iter(identifiers))
         if entry_id == "bt-adapter":
             return FakeDevice({("bluetooth", self._local.replace("_adapter", ""))})
-        return None
+        return FakeDevice(set())
 
 
 async def test_local_adapter_is_labelled_alongside_a_proxy(

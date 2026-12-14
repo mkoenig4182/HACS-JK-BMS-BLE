@@ -286,12 +286,17 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         sources: set[str] = set()
         registry = dr.async_get(self.hass)
         for entry in self._async_current_entries():
-            if entry.domain != "bluetooth":
+            if entry.domain != DOMAIN_BLUETOOTH:
+                continue
+            address = str(entry.data.get(CONF_ADDRESS, ""))
+            if not address:
+                continue
+            # Every bluetooth entry has a config entry as its identifier,
+            # adapters additionally carry the MAC of the radio.
+            device = registry.async_get_device({(DOMAIN_BLUETOOTH, entry.entry_id)})
+            if device is None or not device.connections:
                 continue
             sources.add(f"hci{entry.data.get('hci', 0)}")
-            device = registry.async_get_device({(DOMAIN_BLUETOOTH, entry.entry_id)})
-            if device is None:
-                continue
             for connection in device.connections:
                 if connection[0] == CONNECTION_BLUETOOTH:
                     sources.add(f"{connection[1]}_adapter")
