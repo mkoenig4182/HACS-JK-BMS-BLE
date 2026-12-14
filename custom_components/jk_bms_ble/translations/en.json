@@ -26,10 +26,11 @@
     },
     "error": {
       "cannot_connect": "Could not connect to the BMS. Close the JK app and make sure the device is in range.",
-      "device_not_found": "The BMS is currently not visible over Bluetooth.",
+      "device_not_found": "The BMS is unknown to the bluetooth adapter or switched off.",
       "timeout": "The BMS did not answer. Close the JK app and try again.",
       "not_a_jk_bms": "The device did not answer with a JK BMS identification frame.",
-      "invalid_password": "The password must contain digits only."
+      "invalid_password": "The password must contain digits only.",
+      "device_not_visible": "The BMS is not visible over Bluetooth. Make sure it is switched on, in range and that the JK app is not connected."
     }
   },
   "options": {

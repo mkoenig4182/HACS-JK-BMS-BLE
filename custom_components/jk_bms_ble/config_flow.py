@@ -185,26 +185,52 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         return probatio.Schema(schema)
 
     def _async_collect_devices(self) -> bool:
-        """Collect connectable devices that are not configured yet."""
-        configured = {str(entry.unique_id) for entry in self._async_current_entries()}
+        """Collect every discovered device (not only the connectable ones).
+
+        The BMS stops advertising while another client is connected, so it may
+        be listed as non-connectable right now; the flow then asks for a fresh
+        advertisement before it connects.
+        """
+        configured = {
+            str(entry.unique_id).lower() for entry in self._async_current_entries()
+        }
+        devices: dict[str, BluetoothServiceInfoBleak] = {}
         for info in async_discovered_service_info(self.hass, connectable=True):
-            if info.address in configured or info.address in self._discovered:
-                continue
-            self._discovered[info.address] = info
+            devices[format_mac(info.address)] = info
+        for info in async_discovered_service_info(self.hass, connectable=False):
+            devices.setdefault(format_mac(info.address), info)
+        self._discovered = {
+            address: info
+            for address, info in devices.items()
+            if address not in configured
+        }
         return bool(self._discovered)
 
     def _async_adapter_options(self, address: str | None) -> list[tuple[str, str]]:
-        """Return every scanner (adapter or proxy) that sees the device."""
+        """Return the adapters and proxies that can reach the device."""
         options: dict[str, str] = {}
         for found in _async_scanner_devices(self.hass, address):
             options[found.scanner.source] = _adapter_label(
                 self.hass, found.scanner.source
             )
-        for info in self._discovered.values():
+        info = self._discovered.get(address or "")
+        if info is not None:
             options.setdefault(info.source, _adapter_label(self.hass, info.source))
+        if not options:
+            for source in self._async_all_sources():
+                options[source] = _adapter_label(self.hass, source)
         if self._adapter and self._adapter not in options:
             options[self._adapter] = _adapter_label(self.hass, self._adapter)
         return sorted(options.items(), key=lambda item: not _is_local(item[0]))
+
+    def _async_all_sources(self) -> list[str]:
+        """Return every bluetooth adapter and proxy of this installation."""
+        sources = [
+            entry.unique_id
+            for entry in self._async_current_entries()
+            if entry.domain == "bluetooth" and entry.unique_id
+        ]
+        return [str(source) for source in sources]
 
     def _async_create_entry(self) -> ConfigFlowResult:
         """Create the entry with address and adapter, password as option."""
@@ -245,7 +271,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             return None
         ble_device = _async_ble_device(self.hass, self._address, self._adapter)
         if ble_device is None:
-            self._probe_error = "device_not_found"
+            self._probe_error = "device_not_visible"
             return None
         transport = ProbeTransport(self._password or None)
         try:

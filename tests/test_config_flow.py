@@ -286,7 +286,7 @@ async def test_user_manual_setup(hass: HomeAssistant) -> None:
     with (
         patch(
             "custom_components.jk_bms_ble.config_flow.async_discovered_service_info",
-            return_value=[info],
+            side_effect=lambda hass, connectable=True: [info] if connectable else [],
         ),
         patch(
             "custom_components.jk_bms_ble.config_flow.async_scanner_devices_by_address",
@@ -301,6 +301,10 @@ async def test_user_manual_setup(hass: HomeAssistant) -> None:
             return_value=BLEDevice(format_mac(info.address), "JK_B2A8S20P", None),
         ),
         patch(
+            "custom_components.jk_bms_ble.config_flow.JkBmsConfigFlow._async_all_sources",
+            return_value=[LOCAL_SOURCE, PROXY_SOURCE],
+        ),
+        patch(
             "custom_components.jk_bms_ble.config_flow.ProbeTransport",
             return_value=probe,
         ),
@@ -311,6 +315,7 @@ async def test_user_manual_setup(hass: HomeAssistant) -> None:
         assert result["type"] is FlowResultType.FORM
         fields = _field_names(result["data_schema"])
         assert {CONF_ADDRESS, CONF_ADAPTER, CONF_PASSWORD} <= set(fields)
+        assert _options(result["data_schema"], CONF_ADAPTER)[0] == LOCAL_SOURCE
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
             {CONF_ADDRESS: info.address},
@@ -343,7 +348,7 @@ async def test_user_probe_fails(hass: HomeAssistant) -> None:
             result["flow_id"], {CONF_ADDRESS: info.address}
         )
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "device_not_found"}
+    assert result["errors"] == {"base": "device_not_visible"}
 
 
 def test_jk_name_matching() -> None:

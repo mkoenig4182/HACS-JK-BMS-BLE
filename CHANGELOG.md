@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.1
+
+- Geräteliste enthält auch Geräte, die gerade nicht verbunden werden können
+  (das BMS sendet keine Werbung, solange App/HA verbunden sind), statt sie zu
+  verschweigen
+- Adapterliste übernimmt alle Bluetooth-Einträge der Installation, wenn kein
+  Scanner das Gerät aktuell sieht
+- Klarere Fehlermeldung, wenn das BMS nicht sichtbar ist, getrennt von
+  „Gerät unbekannt/ausgeschaltet“
+
 ## 0.2.0
 
 - **Bluetooth-Adapter im Einrichtungsdialog wählbar** (lokaler Adapter oder
