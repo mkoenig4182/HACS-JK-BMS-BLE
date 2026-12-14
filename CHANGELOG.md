@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+- Brand-Assets (`icon.png`, `icon.svg`) in `custom_components/jk_bms_ble` und `brand/`
+  für HACS und die Geräteanzeige
+
 ## 0.1.3
 
 - Kategorien wieder entfernt (Schlüssel ist in HA noch nicht gültig)
