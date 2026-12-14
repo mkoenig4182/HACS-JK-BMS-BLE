@@ -76,21 +76,19 @@ def looks_like_jk_bms(name: str | None) -> bool:
     return bool(name) and name.upper().startswith(MANUFACTURER_KEYS)
 
 
-def _devices_with_connection(hass: Any, address: str) -> list[Any]:
-    """Return the devices that are connected to a bluetooth address."""
+def _device_has_connection(hass: Any, address: str) -> bool:
+    """Return True if an integration registered a device for a bluetooth address."""
     registry = async_get_device_registry(hass)
     connection = (CONNECTION_BLUETOOTH, format_mac(address))
     # ``async_get_device`` is deprecated: identifiers and connections are no
     # longer unique across config entries (removed in Home Assistant 2027.8).
     getter = getattr(registry, "async_get_device_by_connection", None)
     if getter is not None:
-        found = getter({connection})
-        return [found] if found is not None else []
-    return [
-        device
-        for device in registry.devices.values()
-        if connection in device.connections
-    ]
+        return any(
+            getter(entry.entry_id, {connection}) is not None
+            for entry in hass.config_entries.async_entries()
+        )
+    return any(connection in device.connections for device in registry.devices.values())
 
 
 def _is_bluetooth_device(
@@ -107,7 +105,7 @@ def _is_bluetooth_device(
     address = format_mac(info.address)
     if info.source in local_sources:
         return True
-    return bool(_devices_with_connection(hass, address))
+    return _device_has_connection(hass, address)
 
 
 class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):

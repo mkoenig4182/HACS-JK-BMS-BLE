@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.5
+
+- Fehler behoben: `async_get_device_by_connection` erwartet in Home Assistant
+  2026.12 den Eintrag als erstes Argument (vorher Fehler 500 beim Öffnen der
+  Einrichtung)
+
 ## 0.3.4
 
 - `device_registry.async_get_device` ist nicht mehr im Gebrauch (ab Home
