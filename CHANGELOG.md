@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- Kategorien wieder entfernt (Schlüssel ist in HA noch nicht gültig)
+- Tests erlauben den D-Bus-Socket, damit das Bluetooth-Setup in der CI läuft
+
 ## 0.1.2
 
 - Manifest um Kategorien ergänzt (HACS-Prüfung)

@@ -11,6 +11,12 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 
 pytest_plugins = ["pytest_homeassistant_custom_component"]
 
+
+@pytest.fixture(autouse=True)
+def auto_enable_sockets(socket_enabled):
+    """Allow sockets: the bluetooth setup talks to the D-Bus socket."""
+    yield
+
 FRAMES = pathlib.Path(__file__).parent / "frames"
 
 

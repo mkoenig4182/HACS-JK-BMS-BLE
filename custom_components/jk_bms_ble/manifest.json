@@ -15,10 +15,6 @@
       "local_name": "jk-*"
     }
   ],
-  "categories": [
-    "hub",
-    "sensor"
-  ],
   "codeowners": [
     "@mkoenig4182"
   ],
@@ -34,5 +30,5 @@
     "custom_components.jk_bms_ble"
   ],
   "requirements": [],
-  "version": "0.1.2"
+  "version": "0.1.3"
 }
