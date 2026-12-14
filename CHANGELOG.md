@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.8
+
+- Lokaler Adapter wird auch neben einem Proxy als `Bluetooth` beschriftet: die
+  Integration liest die Adapter des Hosts aus der Bluetooth-Konfiguration,
+  statt sich auf das Namensschema zu verlassen
+
 ## 0.2.7
 
 - Auswahlfeld heißt jetzt kurz `Bluetooth` (ohne geratenes `hci0`), da Home

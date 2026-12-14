@@ -14,6 +14,7 @@ except ModuleNotFoundError:  # older releases use voluptuous
     import voluptuous as probatio  # type: ignore[no-redef]
 from bleak.exc import BleakError
 from homeassistant.components.bluetooth import (
+    ADAPTER_ADDRESS,
     BluetoothServiceInfoBleak,
     async_current_scanners,
     async_discovered_service_info,
@@ -22,6 +23,7 @@ from homeassistant.components.bluetooth import (
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import (
     SelectOptionDict,
@@ -275,15 +277,34 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         }
         return bool(self._discovered)
 
+    def _local_adapter_sources(self) -> set[str]:
+        """Return the scanner sources of the bluetooth adapters of this host."""
+        sources: set[str] = set()
+        for entry in self._async_current_entries():
+            if entry.domain != "bluetooth":
+                continue
+            sources.add(f"hci{entry.data.get('hci', 0)}")
+            device = dr.async_get(self.hass).async_get_device(
+                connections={("bluetooth", entry.data.get(ADAPTER_ADDRESS, ""))}
+            )
+            if device is not None:
+                for connection in device.connections:
+                    if connection[0] == "bluetooth":
+                        sources.add(f"{connection[1]}_adapter")
+        return sources
+
     def _async_adapter_options(self, address: str | None) -> list[tuple[str, str]]:
         """Return the adapters and proxies, the device's own source first."""
         options: dict[str, str] = {}
+        local = self._local_adapter_sources()
         for source in self._async_device_sources(address):
-            options[source] = _adapter_label(self.hass, source)
+            options[source] = _adapter_label(self.hass, source, local)
         for source in self._async_all_sources():
-            options.setdefault(source, _adapter_label(self.hass, source))
+            options.setdefault(source, _adapter_label(self.hass, source, local))
         if self._adapter:
-            options.setdefault(self._adapter, _adapter_label(self.hass, self._adapter))
+            options.setdefault(
+                self._adapter, _adapter_label(self.hass, self._adapter, local)
+            )
         return sorted(
             options.items(),
             key=lambda item: (
@@ -441,9 +462,13 @@ def _is_local(source: str) -> bool:
     return source.endswith(ADAPTER_SOURCE_SUFFIX)
 
 
-def _adapter_label(hass: Any, source: str) -> str:
+def _adapter_label(
+    hass: Any,
+    source: str,
+    local: set[str] | None = None,
+) -> str:
     """Label a scanner source as local adapter or proxy."""
-    if _is_local(source):
+    if _is_local(source) or (local and source in local):
         return "Bluetooth"
     return f"Bluetooth-Proxy ({source})"
 

@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.device_registry import format_mac
 
-from custom_components.jk_bms_ble.config_flow import looks_like_jk_bms
+from custom_components.jk_bms_ble.config_flow import JkBmsConfigFlow, looks_like_jk_bms
 from custom_components.jk_bms_ble.const import CONF_ADAPTER, CONF_PASSWORD, DOMAIN
 from custom_components.jk_bms_ble.protocol import DeviceInfo
 from custom_components.jk_bms_ble.transport import ProbeTransport
@@ -355,6 +355,44 @@ async def test_adapter_options_and_labels(hass: HomeAssistant) -> None:
     assert options[0]["label"] == "Bluetooth"
     assert options[1]["label"] == f"Bluetooth-Proxy ({PROXY_SOURCE})"
     assert fields[CONF_ADDRESS].config["options"][0]["label"].startswith("JK_B2A8S20P")
+
+
+async def test_local_adapter_is_labelled_alongside_a_proxy(hass: HomeAssistant) -> None:
+    """The adapter of this host is 'Bluetooth', even when listed with its MAC."""
+    info = build_service_info(source="A8:A0:92:DE:CD:66")
+    local = format_mac("A8:A0:92:DE:CD:66_adapter")
+    proxy = "30:C9:22:EF:1E:E2"
+    with (
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_discovered_service_info",
+            side_effect=lambda hass, connectable=True: [info] if connectable else [],
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_scanner_devices_by_address",
+            return_value=[],
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_current_scanners",
+            return_value=[
+                type("Scanner", (), {"source": local})(),
+                type("Scanner", (), {"source": proxy})(),
+            ],
+        ),
+        patch.object(
+            JkBmsConfigFlow,
+            "_local_adapter_sources",
+            return_value={local},
+        ),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+    assert result["type"] is FlowResultType.FORM
+    options = _fields(result["data_schema"])[CONF_ADAPTER].config["options"]
+    assert [(option["value"], option["label"]) for option in options] == [
+        (local, "Bluetooth"),
+        (proxy, f"Bluetooth-Proxy ({proxy})"),
+    ]
 
 
 async def test_user_probe_fails(hass: HomeAssistant) -> None:
