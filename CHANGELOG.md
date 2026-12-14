@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- Manifest um Kategorien ergänzt (HACS-Prüfung)
+- CI installiert die Zusatzabhängigkeiten des Bluetooth-Setups (`aiousbwatcher`, `pyserial`)
+
 ## 0.1.1
 
 - Verbindungsaufbau robuster: die erste GATT-Verbindung wird nur einmal versucht
