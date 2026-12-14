@@ -24,6 +24,7 @@ from .const import (
     CONF_INTERVAL,
     CONF_MARK_OFFLINE,
     CONF_MODE,
+    CONF_NAME,
     CONF_OFFLINE_AFTER,
     CONF_PASSWORD,
     DEFAULT_INTERVAL,
@@ -37,6 +38,7 @@ from .const import (
     MODE_INTERVAL,
     MODE_PERSISTENT,
 )
+from .naming import async_store_name
 
 
 class JkBmsOptionsFlow(OptionsFlow):
@@ -45,6 +47,7 @@ class JkBmsOptionsFlow(OptionsFlow):
     def __init__(self, config_entry: ConfigEntry) -> None:
         """Initialize the options flow."""
         self._entry = config_entry
+        self._entry_name = config_entry.title
 
     async def async_step_init(
         self,
@@ -58,7 +61,14 @@ class JkBmsOptionsFlow(OptionsFlow):
             if raw and not raw.isdigit():
                 errors[CONF_PASSWORD] = "invalid_password"
             else:
-                return self.async_create_entry(title="", data=user_input)
+                name = str(user_input.pop(CONF_NAME, "") or "").strip()
+                # The name lives in the entry: the update listener renames the
+                # entities, the options only carry the connection settings.
+                self._entry_name = name
+                result = self.async_create_entry(title="", data=user_input)
+                if name:
+                    async_store_name(self.hass, self._entry.entry_id, name)
+                return result
             password = raw
         options = self._entry.options
         return self.async_show_form(
@@ -66,6 +76,7 @@ class JkBmsOptionsFlow(OptionsFlow):
             errors=errors,
             data_schema=vol.Schema(
                 {
+                    vol.Optional(CONF_NAME, default=self._entry.title): TextSelector(),
                     vol.Required(
                         CONF_MODE,
                         default=options.get(CONF_MODE, DEFAULT_MODE),

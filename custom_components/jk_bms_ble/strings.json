@@ -3,8 +3,9 @@
     "step": {
       "user": {
         "title": "JK BMS (BLE)",
-        "description": "Select the BMS and the Bluetooth adapter (or proxy) that connects to it. If the JK app asks for a password, enter the settings password.\n\nWhile Home Assistant is connected, the JK app cannot connect.",
+        "description": "Select the BMS and the Bluetooth adapter (or proxy) that connects to it. If the JK app asks for a password, enter the settings password.\n\nThe name is used for the device and the entity ids; the serial number is used when it is left empty.\n\nWhile Home Assistant is connected, the JK app cannot connect.",
         "data": {
+          "name": "Name",
           "address": "Device",
           "adapter": "Bluetooth adapter",
           "password": "Settings password (optional, PIN)"
@@ -12,8 +13,9 @@
       },
       "bluetooth_confirm": {
         "title": "JK BMS discovered",
-        "description": "Set up **{name}** ({address})?\n\nModel: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerial: {serial_number}\n\nThe Bluetooth adapter is chosen automatically.",
+        "description": "Set up **{name}** ({address})?\n\nModel: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerial: {serial_number}\n\nThe Bluetooth adapter is chosen automatically. The name is used for the device and the entity ids; leave it empty for the serial number.",
         "data": {
+          "name": "Name",
           "password": "Settings password (optional, PIN)"
         }
       }
@@ -36,12 +38,13 @@
   "options": {
     "step": {
       "init": {
-        "title": "Connection",
-        "description": "**Permanent connection**: live data, but the JK app cannot connect while Home Assistant is connected.\n\n**Interval**: Home Assistant connects, reads one frame and disconnects. The JK app stays usable.\n\n**Settings password**: Only needed if the JK app asks for a password (factory setting 123456). It is sent to the BMS before write operations.",
+        "title": "Connection and name",
+        "description": "**Permanent connection**: live data, but the JK app cannot connect while Home Assistant is connected.\n\n**Interval**: Home Assistant connects, reads one frame and disconnects. The JK app stays usable.\n\n**Settings password**: Only needed if the JK app asks for a password (factory setting 123456). It is sent to the BMS before write operations.\n\n**Name**: renames the device and its entity ids (`sensor.<name>_<measurement>`).",
         "data": {
           "mode": "Mode",
           "interval": "Interval (interval mode only)",
-          "password": "Settings password (PIN)"
+          "password": "Settings password (PIN)",
+          "name": "Name (device and entity ids)"
         }
       }
     },

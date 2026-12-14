@@ -4,18 +4,26 @@ from __future__ import annotations
 
 import logging
 from functools import partial
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, Platform
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.device_registry import (
+    EVENT_DEVICE_REGISTRY_UPDATED,
+    format_mac,
+)
 
-from .const import DOMAIN
+from .const import CONF_NAME, DOMAIN
 from .coordinator import JkBmsConfigEntry, JkBmsCoordinator
+from .naming import async_rename_entities
 
 _LOGGER = logging.getLogger(__name__)
+
+# Version of the config entry layout (and of the entity cleanup).
+MIGRATION_VERSION = 3
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -41,7 +49,50 @@ async def async_setup_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> boo
     _async_update_device(hass, entry, coordinator)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    # Renaming the device (pencil icon) renames the entry and its entities.
+    entry.async_on_unload(
+        hass.bus.async_listen(
+            EVENT_DEVICE_REGISTRY_UPDATED,
+            partial(_async_on_device_update, hass),
+        )
+    )
     return True
+
+
+def _async_owner(device: dr.DeviceEntry) -> str | None:
+    """Return the config entry that owns a device.
+
+    ``config_entry_id`` exists since 2026.12; older releases only have the
+    (deprecated there) list of entries.
+    """
+    owner = getattr(device, "config_entry_id", None)
+    if owner is not None:
+        return owner
+    entries = getattr(device, "config_entries", ())
+    return next(iter(entries), None)
+
+
+@callback
+def _async_on_device_update(hass: HomeAssistant, event: Event[Any]) -> None:
+    """Adopt a device name given in the device registry."""
+    if event.data.get("action") != "update":
+        return
+    device_id = event.data.get("device_id")
+    registry = dr.async_get(hass)
+    device = registry.async_get(device_id) if device_id else None
+    if device is None or device.name_by_user is None:
+        return
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if entry.entry_id != _async_owner(device):
+            continue
+        if entry.title == device.name_by_user:
+            return
+        hass.config_entries.async_update_entry(
+            entry,
+            title=device.name_by_user,
+            data={**entry.data, CONF_NAME: device.name_by_user},
+        )
+        return
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> bool:
@@ -55,26 +106,35 @@ async def async_unload_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> bo
 def _async_own_devices(hass: HomeAssistant, entry: ConfigEntry) -> list[dr.DeviceEntry]:
     """Return the devices of this entry.
 
-    Newer Home Assistant versions offer a lookup by identifier; older ones only
-    the generic one, which is deprecated since 2026.12 but still the only way
-    there. The feature check keeps the log free of deprecation warnings.
+    Home Assistant 2026.12 scopes identifiers and connections to a config
+    entry (``async_get_devices`` / ``async_get_device_by_identifier``), the
+    unscoped ``async_get_device`` is deprecated. Older releases only have the
+    unscoped lookup, which is not deprecated there.
     """
     registry = dr.async_get(hass)
     identifier = (DOMAIN, format_mac(entry.data[CONF_ADDRESS]))
-    devices: list[dr.DeviceEntry] = []
+    lister = getattr(registry, "async_get_devices", None)
+    if callable(lister):
+        return [
+            device
+            for device in lister(
+                identifiers={identifier}, config_entry_id=entry.entry_id
+            )
+            if device.config_entry_id == entry.entry_id
+        ]
     lookup = getattr(registry, "async_get_device_by_identifier", None)
-    found = (
-        lookup(entry.entry_id, identifier) if callable(lookup) else None
-    ) or getattr(registry, "async_get_device", None)
-    device = found(identifiers={identifier}) if callable(found) else None
-    if device is not None:
-        devices.append(device)
-    return [item for item in devices if entry.entry_id in item.config_entries]
+    if callable(lookup):
+        # The identifier comes first, the config entry second.
+        device = lookup(identifier, entry.entry_id)
+        return [device] if device is not None else []
+    legacy = getattr(registry, "async_get_device", None)
+    device = legacy(identifiers={identifier}) if callable(legacy) else None
+    return [device] if device is not None else []
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Prepare the entities of an older version for the batmon names."""
-    if entry.version > 2:
+    if entry.version > MIGRATION_VERSION:
         return False
     if entry.version == 1:
         # The entity names changed once (batmon compatible names). Entities keep
@@ -93,14 +153,51 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     device.id, name=device.serial_number
                 )
         hass.config_entries.async_update_entry(entry, version=2)
+    if entry.version == 2:
+        # Up to 0.6.4 the entity ids were built from the device name of the
+        # moment ("411122c1853_diy361ah_charge"): the device was named like
+        # that when the user set it up once. They are renamed to the current
+        # name now (or removed when they are empty duplicates).
+        async_rename_entities(hass, entry.entry_id, entry.title)
+        _async_rename_old_device_entities(hass, entry)
+        hass.config_entries.async_update_entry(entry, version=MIGRATION_VERSION)
     return True
+
+
+@callback
+def _async_rename_old_device_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Rename entities that do not carry the current device name."""
+    for device in _async_own_devices(hass, entry):
+        name = device.name_by_user or device.name
+        if name:
+            async_rename_entities(hass, entry.entry_id, name)
+            return
 
 
 async def _async_update_listener(
     hass: HomeAssistant,
     entry: JkBmsConfigEntry,
 ) -> None:
-    """Reload the entry when the options changed."""
+    """React to a changed name or to changed options.
+
+    A new name renames the entities at once; anything else (mode, interval,
+    password) needs a reload of the connection.
+    """
+    coordinator = entry.runtime_data
+    if isinstance(coordinator, JkBmsCoordinator):
+        last = coordinator.config_title
+        coordinator.config_title = entry.title
+        if last != entry.title:
+            # The name of the device follows the title, the entities are
+            # renamed with the next setup; keep the link untouched here.
+            coordinator.device_name = entry.title
+            # The entities carry the device name in their friendly name and
+            # sit next to an entry that may already be reloaded (options).
+            if not hass.config_entries.async_entries(DOMAIN) or _async_own_devices(
+                hass, entry
+            ):
+                async_rename_entities(hass, entry.entry_id, entry.title)
+            return
     await hass.config_entries.async_reload(entry.entry_id)
 
 

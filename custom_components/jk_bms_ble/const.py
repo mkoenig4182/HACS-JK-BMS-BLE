@@ -12,6 +12,7 @@ CONF_PASSWORD: Final = "password"
 CONF_ADAPTER: Final = "adapter"
 CONF_INTERVAL: Final = "interval"
 CONF_ADDRESS: Final = "address"
+CONF_NAME: Final = "name"
 CONF_MARK_OFFLINE: Final = "mark_offline"
 CONF_OFFLINE_AFTER: Final = "offline_after"
 
@@ -43,6 +44,10 @@ MAX_RETRY_DELAY: Final = 300.0
 MAX_CONNECT_ATTEMPTS: Final = 5
 # A write is confirmed by the next settings frame.
 WRITE_CONFIRM_TIMEOUT: Final = 20.0
+# Pause between the switch write and the read request (batmon uses 1 s).
+WRITE_READBACK_DELAY: Final = 1.0
+# Unconfirmed writes are repeated once, never blindly many times.
+WRITE_ATTEMPTS: Final = 2
 # A settings write during an answer to a data query is dropped by the BMS.
 WRITE_SETTLE: Final = 1.0
 # Without an acknowledgement of the first command the BMS/app pair is stuck.

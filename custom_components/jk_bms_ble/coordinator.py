@@ -38,7 +38,9 @@ from .const import (
     RETRY_DELAY,
     STALE_TIMEOUT_INTERVAL,
     STALE_TIMEOUT_PERSISTENT,
+    WRITE_ATTEMPTS,
     WRITE_CONFIRM_TIMEOUT,
+    WRITE_READBACK_DELAY,
     WRITE_SETTLE,
 )
 from .protocol import (
@@ -88,6 +90,9 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         self.address = address
         self.adapter = entry.data.get(CONF_ADAPTER)
         self.device_name = name
+        # The title the entry had when this coordinator was created; a changed
+        # title is a new name, not a reason to reload (see the update listener).
+        self.config_title: str | None = entry.title
         self.settings: Settings | None = None
         self.device_info: DeviceInfo | None = None
         self._mark_offline = bool(
@@ -388,7 +393,9 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
                 # A request that is acknowledged restarts the stream.
                 await self._async_send(CMD_CELL_INFO)
             if self.settings is None and idle > timeout / 3:
-                await self._async_send(CMD_DEVICE_INFO)
+                # 0x96 answers with the settings frame and the cell data,
+                # 0x97 only with the device info: settings never arrive there.
+                await self._async_send(CMD_CELL_INFO)
 
     async def _async_send(self, register: int, value: int = 0, length: int = 0) -> None:
         """Send one command frame, ignoring link errors."""
@@ -418,18 +425,39 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         return None
 
     async def async_write_switch(self, register: int, *, enabled: bool) -> None:
-        """Write a switch register and wait until the BMS reports it back."""
+        """Write a switch register and wait until the BMS reports it back.
+
+        The current state is never trusted: the switch may hold a state from
+        an old settings frame (HA learns the last state the user toggled) and
+        giving up on that would skip a write the BMS needs. The write is
+        confirmed by the settings frame the BMS sends back; a settings frame
+        that stays at the old state is answered with a fresh read request once
+        before the write is reported as failed.
+        """
         if register not in _WRITE_REGISTERS:
             raise HomeAssistantError(f"Unknown register 0x{register:02X}")
         if not self._transport.connected:
             raise HomeAssistantError(
                 f"{self.device_name or self.address}: not connected"
             )
-        current = self.switch_state(register)
-        if current is not None and current is enabled:
-            return
         await self._check_password()
-        # A write that arrives while the BMS still answers a 0x96 query is
+        for attempt in range(WRITE_ATTEMPTS):
+            await self._async_hold_write(register, enabled=enabled)
+            if await self._async_await_switch(register, enabled=enabled):
+                return
+            if attempt + 1 < WRITE_ATTEMPTS:
+                _LOGGER.debug(
+                    "%s: register 0x%02X was not confirmed, writing again",
+                    self.address,
+                    register,
+                )
+        raise HomeAssistantError(
+            f"The BMS did not confirm the change (register 0x{register:02X})"
+        )
+
+    async def _async_hold_write(self, register: int, *, enabled: bool) -> None:
+        """Send one switch command the way the BMS accepts it."""
+        # A write that arrives while the BMS still answers a query is
         # acknowledged but dropped: keep the pause since the last query.
         last = self._last_query_at
         if last is not None:
@@ -437,17 +465,22 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             if wait > 0:
                 await asyncio.sleep(wait)
         await self._transport.async_send(register, 1 if enabled else 0, 4)
-        # The BMS answers the write with the settings frame; ask for it in case
-        # the answer was cut short (this also restarts the data stream).
+        # Give the BMS time to apply the value before the read request.
+        await asyncio.sleep(WRITE_READBACK_DELAY)
+        # Ask for the settings frame (0x96 answers with both frames); the BMS
+        # reports the new state in the frame it sends back.
         await self._async_send(CMD_CELL_INFO)
+
+    async def _async_await_switch(self, register: int, *, enabled: bool) -> bool:
+        """Return True once the BMS reports the requested state."""
         deadline = self.hass.loop.time() + WRITE_CONFIRM_TIMEOUT
         while self.hass.loop.time() < deadline:
             if not self._transport.connected:
                 raise HomeAssistantError("Connection lost while writing")
             if self.switch_state(register) is enabled:
-                return
+                return True
             await asyncio.sleep(0.2)
-        raise HomeAssistantError("The BMS did not confirm the change")
+        return False
 
     async def _check_password(self) -> None:
         """Refuse a write when the configured password does not match the BMS.

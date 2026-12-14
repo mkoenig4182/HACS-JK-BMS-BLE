@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.5
+
+- **Name bei der Einrichtung:** neue Konfigurationen (auch über Discovery)
+  können direkt benannt werden, Vorschlag ist die Seriennummer. Leer = Seriennummer
+- **Umbenennen:** Name im Optionsdialog oder über den Geräte-Stift; Gerät und
+  alle Entity-IDs folgen (`sensor.<name>_<messwert>`). Selbst umbenannte
+  Entities behalten ihren Namen, der Link wird dafür nicht neu aufgebaut
+- **Aufräumen alter IDs:** Entities aus der Zeit, als der Gerätename noch ein
+  Kundenname war (`…_diy361ah_…`), werden umbenannt / entfernt (Migration 3)
+- **Schalter repariert:** Bestätigung liest den Settings-Frame (0x96 antwortet
+  mit Settings + Zelldaten, 0x97 nur mit Geräteinfos), kein Vertrauen mehr auf
+  einen veralteten Schalterzustand, höchstens ein Wiederholungsversuch
+- **Keine Deprecation-Warnungen mehr:** Geräte werden per
+  `async_get_devices` / `async_get_device_by_identifier` (Argumente in der
+  richtigen Reihenfolge) und `config_entry_id` gelesen
+
 ## 0.6.4
 
 - **Discovery-Dialog ohne Adapterauswahl:** ein per Bluetooth entdecktes BMS

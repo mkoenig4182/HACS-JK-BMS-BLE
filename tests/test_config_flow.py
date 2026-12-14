@@ -21,7 +21,12 @@ from homeassistant.helpers.entity import UNDEFINED
 
 from custom_components.jk_bms_ble import config_flow
 from custom_components.jk_bms_ble.config_flow import JkBmsConfigFlow, looks_like_jk_bms
-from custom_components.jk_bms_ble.const import CONF_ADAPTER, CONF_PASSWORD, DOMAIN
+from custom_components.jk_bms_ble.const import (
+    CONF_ADAPTER,
+    CONF_NAME,
+    CONF_PASSWORD,
+    DOMAIN,
+)
 from custom_components.jk_bms_ble.protocol import DeviceInfo
 from custom_components.jk_bms_ble.transport import ProbeTransport
 
@@ -182,19 +187,22 @@ async def test_bluetooth_discovery(hass: HomeAssistant) -> None:
         assert result["step_id"] == "bluetooth_confirm"
         assert result["description_placeholders"]["model"] == "JK_B2A8S20P"
         # The scanner of the advertisement connects, no adapter is asked for.
-        assert {CONF_PASSWORD} <= set(_field_names(result["data_schema"]))
+        assert {CONF_NAME, CONF_PASSWORD} <= set(_field_names(result["data_schema"]))
         assert CONF_ADDRESS not in _field_names(result["data_schema"])
         assert CONF_ADAPTER not in _field_names(result["data_schema"])
+        # The serial number is suggested as the name.
+        assert _default(result["data_schema"], CONF_NAME) == "SN0001"
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"],
-            {CONF_PASSWORD: PASSWORD},
+            {CONF_NAME: "SN0001", CONF_PASSWORD: PASSWORD},
         )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "JK_B2A8S20P"
+    assert result["title"] == "SN0001"
     assert result["data"] == {
         CONF_ADDRESS: format_mac(DISPLAY_ADDRESS),
         CONF_ADAPTER: LOCAL_SOURCE,
+        CONF_NAME: "SN0001",
     }
     assert result["options"] == {CONF_PASSWORD: PASSWORD}
     assert transport.connected_to == format_mac(DISPLAY_ADDRESS)
@@ -315,6 +323,41 @@ async def test_adapter_entry_without_unique_id(hass: HomeAssistant) -> None:
     assert {"hci0", "A8:A0:92:DE:CD:66"} <= sources
     assert config_flow.is_local_source("A8:A0:92:DE:CD:66", sources)
     assert config_flow.adapter_label("A8:A0:92:DE:CD:66", sources) == "Bluetooth"
+
+
+def test_entry_devices_prefers_the_scoped_lookup() -> None:
+    """HA 2026.12 lists the devices of an entry, never the deprecated lookup."""
+    calls: list[str] = []
+
+    class Registry:
+        def async_get_devices(self, **kwargs):
+            calls.append(f"async_get_devices{kwargs}")
+            return ["device"]
+
+        def async_get_device_by_connection(self, *_args):  # pragma: no cover
+            raise AssertionError("the scoped list runs first")
+
+    entry = type("Entry", (), {"entry_id": "bt", "title": "Radio", "unique_id": None})()
+    assert config_flow._entry_devices(Registry(), entry) == ["device"]
+    assert calls == ["async_get_devices{'config_entry_id': 'bt'}"]
+
+
+def test_entry_devices_keys_come_before_the_entry_id() -> None:
+    """Older 2026 releases take connection first, config entry second."""
+    calls: list[tuple[object, object]] = []
+
+    class Registry:
+        def async_get_device_by_connection(self, connection, entry_id):
+            calls.append((connection, entry_id))
+            return "device"
+
+    entry = type(
+        "Entry",
+        (),
+        {"entry_id": "bt", "title": "Radio", "unique_id": "A8:A0:92:DE:CD:66"},
+    )()
+    assert config_flow._entry_devices(Registry(), entry) == ["device"]
+    assert calls == [(("bluetooth", "A8:A0:92:DE:CD:66"), "bt")]
 
 
 async def test_password_requires_new_probe(hass: HomeAssistant) -> None:

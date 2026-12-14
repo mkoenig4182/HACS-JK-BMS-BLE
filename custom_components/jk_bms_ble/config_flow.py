@@ -44,6 +44,7 @@ from .bt import (
 )
 from .const import (
     CONF_ADAPTER,
+    CONF_NAME,
     CONF_PASSWORD,
     DOMAIN,
     HANDSHAKE_TIMEOUT,
@@ -102,13 +103,14 @@ def looks_like_jk_bms(
 class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle discovery and the manual setup."""
 
-    VERSION = 2
+    VERSION = 3
 
     def __init__(self) -> None:
         """Initialize the flow."""
         self._address: str | None = None
         self._adapter: str | None = None
         self._password: str = ""
+        self._name: str = ""
         self._advertised_name: str | None = None
         self._device_info: DeviceInfo | None = None
         self._probe_error: str | None = None
@@ -171,6 +173,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         else:
             self._adapter = self._discovered_source or self._adapter
             self._password = ""
+            self._name = self._default_name()
         return await self._async_confirm(
             "bluetooth_confirm", user_input, offer_adapter=False
         )
@@ -189,6 +192,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             if password and not password.isdigit():
                 errors["base"] = "invalid_password"
             else:
+                self._name = str(user_input.get(CONF_NAME) or "").strip()
                 if password != self._password:
                     self._password = password
                     self._device_info = None
@@ -234,6 +238,13 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
                 return source
         return self._adapter
 
+    def _default_name(self) -> str:
+        """Return the name the dialog suggests: the serial number of the BMS."""
+        info = self._device_info
+        if info is not None and info.serial_number:
+            return info.serial_number
+        return self._advertised_name or ""
+
     @property
     def _discovered_source(self) -> str | None:
         """Return the scanner that reported the BMS via bluetooth discovery."""
@@ -250,6 +261,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             self._attempts += 1
             address = format_mac(str(user_input.get(CONF_ADDRESS) or "").strip())
             password = str(user_input.get(CONF_PASSWORD) or "").strip()
+            self._name = str(user_input.get(CONF_NAME) or "").strip()
             adapter = str(user_input.get(CONF_ADAPTER) or "")
             if not adapter:
                 # A client may leave the untouched field out: use its default.
@@ -389,6 +401,8 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             schema[probatio.Optional(CONF_ADAPTER, default=preferred)] = _select(
                 self._adapter_options, preferred
             )
+        suggested = self._name or self._default_name()
+        schema[probatio.Required(CONF_NAME, default=suggested)] = TextSelector()
         if password:
             schema[probatio.Optional(CONF_PASSWORD, default=password)] = TextSelector(
                 TextSelectorConfig(type=TextSelectorType.PASSWORD)
@@ -494,8 +508,11 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         data = {CONF_ADDRESS: self._address}
         if self._adapter:
             data[CONF_ADAPTER] = self._adapter
+        name = self._name or self._title()
+        if name:
+            data[CONF_NAME] = name
         return self.async_create_entry(
-            title=self._title(),
+            title=name or self._title(),
             data=data,
             options={CONF_PASSWORD: self._password} if self._password else {},
         )
@@ -664,11 +681,20 @@ def _entry_devices(registry: Any, entry: Any) -> list[Any]:
     lister = getattr(registry, "async_entries_for_config_entry", None)
     if callable(lister):
         return list(lister(entry.entry_id))
-    if entry.unique_id and (
-        finder := getattr(registry, "async_get_device_by_connection", None)
-    ):
-        device = finder(entry.entry_id, (CONNECTION_BLUETOOTH, entry.unique_id))
-        return [device] if device is not None else []
+    all_devices = getattr(registry, "async_get_devices", None)
+    if callable(all_devices):
+        return list(all_devices(config_entry_id=entry.entry_id))
+    for name in ("async_get_device_by_connection", "async_get_device_by_identifier"):
+        lookup = getattr(registry, name, None)
+        if callable(lookup) and entry.unique_id:
+            # The key comes first, the config entry second.
+            key = (
+                (CONNECTION_BLUETOOTH, str(entry.unique_id))
+                if name.endswith("connection")
+                else (DOMAIN, str(entry.unique_id))
+            )
+            device = lookup(key, entry.entry_id)
+            return [device] if device is not None else []
     if entry.unique_id:
         # Older releases only have the mapping lookup.
         device = registry.async_get_device(

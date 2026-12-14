@@ -3,18 +3,20 @@
     "step": {
       "user": {
         "title": "JK BMS (BLE)",
-        "description": "Wähle das BMS und den Bluetooth-Adapter (oder Proxy), der die Verbindung aufbaut. Fragt die JK-App nach einem Passwort, hier das Einstellungs-Passwort eintragen.\n\nSolange Home Assistant verbunden ist, kann die JK-App nicht verbinden.",
+        "description": "BMS und Bluetooth-Adapter (oder Proxy) für die Verbindung wählen. Wenn die JK-App ein Passwort verlangt, das Einstellungs-Passwort eintragen.\n\nDer Name wird für Gerät und Entity-IDs verwendet, leer bleibt die Seriennummer.\n\nSolange Home Assistant verbunden ist, kann die JK-App nicht verbinden.",
         "data": {
           "address": "Gerät",
           "adapter": "Bluetooth-Adapter",
-          "password": "Einstellungs-Passwort (optional, PIN)"
+          "password": "Einstellungs-Passwort (optional, PIN)",
+          "name": "Name"
         }
       },
       "bluetooth_confirm": {
         "title": "JK BMS gefunden",
-        "description": "**{name}** ({address}) einrichten?\n\nModell: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSeriennummer: {serial_number}\n\nDer Bluetooth-Adapter wird automatisch gewählt.",
+        "description": "**{name}** ({address}) einrichten?\n\nModell: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSeriennummer: {serial_number}\n\nDer Bluetooth-Adapter wird automatisch gewählt. Der Name wird für Gerät und Entity-IDs verwendet, leer bleibt die Seriennummer.",
         "data": {
-          "password": "Einstellungs-Passwort (optional, PIN)"
+          "password": "Einstellungs-Passwort (optional, PIN)",
+          "name": "Name"
         }
       }
     },
@@ -37,11 +39,12 @@
   "options": {
     "step": {
       "init": {
-        "title": "Verbindung",
-        "description": "Das BMS gilt als nicht verfügbar, wenn innerhalb der Zeit keine Daten ankommen.",
+        "title": "Verbindung und Name",
+        "description": "Das BMS gilt als nicht verfügbar, wenn innerhalb der Zeit keine Daten ankommen.\n\n**Name**: benennt Gerät und Entity-IDs um (`sensor.<name>_<messwert>`).",
         "data": {
           "mark_offline": "Ohne Daten als nicht verfügbar markieren",
-          "offline_after": "Offline nach"
+          "offline_after": "Offline nach",
+          "name": "Name (Gerät und Entity-IDs)"
         }
       }
     },

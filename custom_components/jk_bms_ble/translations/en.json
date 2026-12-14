@@ -3,18 +3,20 @@
     "step": {
       "user": {
         "title": "JK BMS (BLE)",
-        "description": "Select the BMS and the Bluetooth adapter (or proxy) that connects to it. If the JK app asks for a password, enter the settings password.\n\nWhile Home Assistant is connected, the JK app cannot connect.",
+        "description": "Select the BMS and the Bluetooth adapter (or proxy) that connects to it. If the JK app asks for a password, enter the settings password.\n\nThe name is used for the device and the entity ids; the serial number is used when it is left empty.\n\nWhile Home Assistant is connected, the JK app cannot connect.",
         "data": {
           "address": "Device",
           "adapter": "Bluetooth adapter",
-          "password": "Settings password (optional, PIN)"
+          "password": "Settings password (optional, PIN)",
+          "name": "Name"
         }
       },
       "bluetooth_confirm": {
         "title": "JK BMS discovered",
-        "description": "Set up **{name}** ({address})?\n\nModel: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerial: {serial_number}\n\nThe Bluetooth adapter is chosen automatically.",
+        "description": "Set up **{name}** ({address})?\n\nModel: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerial: {serial_number}\n\nThe Bluetooth adapter is chosen automatically. The name is used for the device and the entity ids; leave it empty for the serial number.",
         "data": {
-          "password": "Settings password (optional, PIN)"
+          "password": "Settings password (optional, PIN)",
+          "name": "Name"
         }
       }
     },
@@ -36,11 +38,12 @@
   "options": {
     "step": {
       "init": {
-        "title": "Connection",
-        "description": "The BMS is marked as unavailable when no data arrives within the given time.",
+        "title": "Connection and name",
+        "description": "The BMS is marked as unavailable when no data arrives within the given time.\n\n**Name**: renames the device and its entity ids (`sensor.<name>_<measurement>`).",
         "data": {
           "mark_offline": "Mark as unavailable without data",
-          "offline_after": "Offline after"
+          "offline_after": "Offline after",
+          "name": "Name (device and entity ids)"
         }
       }
     },

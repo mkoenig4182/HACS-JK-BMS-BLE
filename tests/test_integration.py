@@ -19,6 +19,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+import custom_components.jk_bms_ble as jk
 from custom_components.jk_bms_ble import async_migrate_entry, protocol
 from custom_components.jk_bms_ble.const import (
     CONF_INTERVAL,
@@ -214,8 +215,9 @@ async def test_device_is_linked_to_the_mac(
     device = devices[0]
     assert device.model == "JK_B2A8S20P"
     assert device.sw_version == "11.48"
-    # The device is named after its serial number.
-    assert device.name == "SN0001"
+    # The device is named after the entry (serial unless the user named it).
+    assert device.name == "Battery"
+    assert device.name_by_user is None
     assert device.serial_number == "SN0001"
 
 
@@ -305,6 +307,57 @@ async def test_rejected_write(hass: HomeAssistant) -> None:
     assert (protocol.REG_BALANCER_SWITCH, 0, 4) in transport.writes
 
 
+async def test_switch_write_ignores_a_stale_known_state(hass: HomeAssistant) -> None:
+    """A switch HA believes to be on is written anyway when turning it off."""
+
+    class IgnoringTransport(FakeTransport):
+        """Drops switch writes like a BMS that did not take a command."""
+
+        async def async_send(self, register, value=0, length=0):
+            if register in (
+                protocol.REG_CHARGING_SWITCH,
+                protocol.REG_DISCHARGING_SWITCH,
+                protocol.REG_BALANCER_SWITCH,
+            ):
+                self.writes.append((register, value, length))
+                self._handle_notification(None, _ack_frame())
+                return
+            await super().async_send(register, value, length)
+
+    transport = IgnoringTransport(*transport_frames())
+    await _setup(hass, transport)
+    coordinator = transport_coordinator(hass)
+    assert coordinator.switch_state(protocol.REG_DISCHARGING_SWITCH) is True
+    with pytest.raises(HomeAssistantError):
+        await coordinator.async_write_switch(
+            protocol.REG_DISCHARGING_SWITCH, enabled=False
+        )
+    writes = [
+        write
+        for write in transport.writes
+        if write[0] == protocol.REG_DISCHARGING_SWITCH
+    ]
+    # Unconfirmed writes are repeated once, no endless retry loop.
+    assert writes == [(protocol.REG_DISCHARGING_SWITCH, 0, 4)] * 2
+    # The read request asks for the settings frame, never for 0x97 only.
+    assert (protocol.CMD_CELL_INFO, 0, 0) in transport.writes
+
+
+async def test_switch_write_is_sent_even_if_home_assistant_thinks_it_is_on(
+    hass: HomeAssistant,
+) -> None:
+    """The BMS state, not the entity state, decides whether a write is needed."""
+    transport = FakeTransport(*transport_frames())
+    await _setup(hass, transport)
+    coordinator = transport_coordinator(hass)
+    await coordinator.async_write_switch(
+        protocol.REG_CHARGING_SWITCH,
+        enabled=coordinator.switch_state(protocol.REG_CHARGING_SWITCH),
+    )
+    # Switching to the known state still writes: no state is trusted.
+    assert (protocol.REG_CHARGING_SWITCH, 1, 4) in transport.writes
+
+
 def transport_coordinator(hass: HomeAssistant):
     """Return the coordinator of the test entry."""
     return hass.config_entries.async_entries(DOMAIN)[0].runtime_data
@@ -316,6 +369,57 @@ def transport_frames() -> tuple[bytes, bytes, bytes]:
     cell_data = bytes.fromhex((frames / "cell_data.hex").read_text().strip())
     settings = bytes.fromhex((frames / "settings.hex").read_text().strip())
     return cell_data, settings, _device_info_frame(cell_data)
+
+
+def test_own_devices_uses_the_scoped_registry_api() -> None:
+    """HA 2026.12 devices are looked up per config entry, no deprecated call."""
+    calls: list[tuple[str, object]] = []
+
+    class Device:
+        id = "device-1"
+        config_entry_id = "entry-1"
+
+    class Registry:
+        def async_get_devices(self, **kwargs):
+            calls.append(("async_get_devices", kwargs))
+            return [Device()]
+
+        def async_get_device(self, **_kwargs):  # pragma: no cover - must not run
+            calls.append(("async_get_device", None))
+
+    entry = type(
+        "Entry",
+        (),
+        {"entry_id": "entry-1", "data": {"address": "c8:47:80:2a:3b:51"}},
+    )()
+    with patch.object(jk, "dr", type("DR", (), {"async_get": lambda hass: Registry()})):
+        devices = jk._async_own_devices(None, entry)
+    assert [device.id for device in devices] == ["device-1"]
+    assert [name for name, _ in calls] == ["async_get_devices"]
+    assert calls[0][1] == {
+        "identifiers": {("jk_bms_ble", "c8:47:80:2a:3b:51")},
+        "config_entry_id": "entry-1",
+    }
+
+
+def test_own_devices_falls_back_to_the_identifier_lookup() -> None:
+    """Older 2026 releases take identifier and config entry in that order."""
+    calls: list[tuple[object, object]] = []
+
+    class Registry:
+        def async_get_device_by_identifier(self, identifier, entry_id):
+            calls.append((identifier, entry_id))
+            return type("D", (), {"id": "device-1"})()
+
+    entry = type(
+        "Entry",
+        (),
+        {"entry_id": "entry-1", "data": {"address": "c8:47:80:2a:3b:51"}},
+    )()
+    with patch.object(jk, "dr", type("DR", (), {"async_get": lambda hass: Registry()})):
+        devices = jk._async_own_devices(None, entry)
+    assert [device.id for device in devices] == ["device-1"]
+    assert calls == [(("jk_bms_ble", "c8:47:80:2a:3b:51"), "entry-1")]
 
 
 async def test_options_flow(hass: HomeAssistant, transport: FakeTransport) -> None:
@@ -438,7 +542,8 @@ async def test_migration_drops_old_entities_and_keeps_user_name(
         "sensor", DOMAIN, f"{ADDRESS}-total_voltage", config_entry=entry
     )
     assert await async_migrate_entry(hass, entry) is True
-    assert entry.version == 2
+    # Version 1 is migrated up to the current layout.
+    assert entry.version == jk.MIGRATION_VERSION
     assert er.async_entries_for_config_entry(entity_registry, entry.entry_id) == []
     # The migration keeps the name without a serial known (set by the entry).
     assert device_registry.async_get(device.id).name_by_user is None
