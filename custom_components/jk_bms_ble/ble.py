@@ -13,13 +13,10 @@ from typing import Any
 
 from bleak.exc import BleakError
 from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
-from homeassistant.components.bluetooth import (
-    BluetoothScanningMode,
-    async_ble_device_from_address,
-    async_register_callback,
-)
+from homeassistant.components.bluetooth import BluetoothScanningMode
 from homeassistant.core import HomeAssistant, callback
 
+from .bt import async_ble_device, async_register_address_callback
 from .const import CONNECT_TIMEOUT
 from .protocol import (
     CHARACTERISTIC_UUID,
@@ -88,11 +85,7 @@ class JkBmsDevice:
         """Connect, subscribe to the data characteristic and start the stream."""
         if self.connected:
             return
-        ble_device = async_ble_device_from_address(
-            self.hass,
-            self.address,
-            connectable=True,
-        )
+        ble_device = async_ble_device(self.hass, self.address)
         if ble_device is None:
             raise BleakError(f"Device {self.address} not found")
         self._client = await establish_connection(
@@ -195,12 +188,11 @@ class AdvertisementTracker:
 
     def __init__(self, hass: HomeAssistant, address: str) -> None:
         """Register the scan callback."""
-        self._cancel = async_register_callback(
+        self._cancel = async_register_address_callback(
             hass,
             callback(lambda service_info, change: None),
-            {"address": address},
+            address,
             BluetoothScanningMode.ACTIVE,
-            connectable=True,
         )
 
     @callback

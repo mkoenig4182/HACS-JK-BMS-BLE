@@ -1,0 +1,216 @@
+# Changelog
+
+## 0.4.2
+
+- Einrichtung an **deinem** System verifiziert: die Geräteliste enthält nur die
+  JK-BMS-Geräte (`411122C1369`, `411122C1853`), kein Fremdgerät mehr
+- Debug-Ausgabe der angebotenen Geräte entfernt
+
+## 0.4.0
+
+- Einrichtung zeigt **nur** JK-BMS-Geräte (Name `JK_*` oder JK-Dienst), keine
+  anderen Geräte im Funkbereich mehr
+- Kein Gerät sichtbar → Adresse als Textfeld eintragen; nach einem Fehlversuch
+  bleibt das Textfeld stehen (keine endlos ladende Auswahlliste)
+- Diagnose zählt keine fremden Geräte mehr auf
+
+## 0.3.9
+
+- Rettungsnetz für den Einrichtungsdialog: nach einem Fehlversuch (oder nach
+  drei Versuchen) wird das Gerät als Textfeld abgefragt statt als Liste. Damit
+  funktioniert die Einrichtung auch, wenn das Frontend eine Liste nicht
+  vollständig anzeigt
+- Geräteliste mit kurzen Namen (`411122C1369 (c8:47:80:2a:3b:51)`)
+
+## 0.3.8
+
+- Geräte der Bluetooth-Integration werden ohne veraltete Registry-Aufrufe
+  erkannt (keine Deprecation-Warnung mehr, stabil in Home Assistant 2026.x)
+
+## 0.3.7
+
+- Debug-Ausgabe der Geräteverbindungen (Adressen), um die Geräteliste
+  zuzuordnen
+
+## 0.3.6
+
+- Fehler behoben: die Gerätesuche nach einer Bluetooth-Adresse nutzt den
+  Verbindungsindex der Geräteregistry (kein Fehler 500 und keine veralteten
+  Aufrufe mehr)
+
+## 0.3.5
+
+- Fehler behoben: `async_get_device_by_connection` erwartet in Home Assistant
+  2026.12 den Eintrag als erstes Argument (vorher Fehler 500 beim Öffnen der
+  Einrichtung)
+
+## 0.3.4
+
+- `device_registry.async_get_device` ist nicht mehr im Gebrauch (ab Home
+  Assistant 2027.8 entfernt); die Integration sucht Geräte über eine Funktion,
+  die auch in HA 2026.12 vorhanden ist
+- Ausführlichere Debug-Ausgaben beim Einrichten: Adapterquellen, Gerätequellen
+  und das gewählte Bluetooth-Gerät
+- Geräteliste zeigt nur noch Geräte der Bluetooth-Integration (Adapter dieses
+  Hosts oder bereits registriert), nicht jedes Advertisement
+
+## 0.3.3
+
+- Debug-Ausgaben im Einrichtungsdialog (Adapter, erkannte Scanner, Geräteauswahl)
+  für die Fehlersuche per Protokoll
+
+## 0.3.2
+
+- Einrichtung zeigt immer ein Formular: ohne sichtbares Gerät gibt es ein
+  Adressfeld statt eines Abbruchs (die fehlerhafte Ausnahme ohne Argument
+  führte zu einem hängenden Flow)
+- Nur Bluetooth-Geräte und BMS-Geräte aus anderen Integrationen werden
+  angeboten, kein fremdes Advertisement mehr (z. B. der Fernseher)
+
+## 0.3.1
+
+- Geräteliste zeigt nur noch Bluetooth-Geräte und BMS-Geräte (aus anderen
+  Integrationen wie Batmon), nicht mehr jedes Advertisement im Funkbereich
+- Antwortet ein Gerät gerade nicht, bietet der Dialog es trotzdem an (kein
+  `device_not_visible` mehr, wenn es zuletzt gesehen wurde)
+
+## 0.3.0
+
+- Adapter-Erkennung über die Geräte der Bluetooth-Einträge: nur Einträge mit
+  Bluetooth-Verbindung gelten als lokaler Adapter, Proxys nie. Der lokale
+  Adapter heißt dadurch auch neben einem Proxy `Bluetooth`
+
+## 0.2.9
+
+- Adapter-Erkennung richtiggestellt: nur die Geräte der Bluetooth-Konfiguration
+  werden ausgewertet, ESPHome-Proxys werden nicht mehr als lokaler Adapter
+  eingeordnet. Der lokale Adapter heißt dadurch auch neben einem Proxy
+  `Bluetooth`
+
+## 0.2.8
+
+- Lokaler Adapter wird auch neben einem Proxy als `Bluetooth` beschriftet: die
+  Integration liest die Adapter des Hosts aus der Bluetooth-Konfiguration,
+  statt sich auf das Namensschema zu verlassen
+
+## 0.2.7
+
+- Auswahlfeld heißt jetzt kurz `Bluetooth` (ohne geratenes `hci0`), da Home
+  Assistant den Adapter unter seiner MAC führt
+
+## 0.2.6
+
+- Neue Optionen: **ohne Daten als nicht verfügbar markieren** (Standard an) und
+  **Offline nach** in Minuten (Standard 5). Kommen keine Daten, gehen alle
+  Entitäten auf `unavailable`, statt ewig die letzten Werte zu zeigen; nach dem
+  ersten neuen Frame sind sie sofort wieder da. Im Intervall-Modus gilt
+  mindestens das Doppelte des Abfrageintervalls plus 45 s
+- Einrichtung prüft das Gerät über jeden Scanner: löst kein Adapter aus, wird
+  kein Weg zu einem anderen Scanner mehr abgelehnt (`device_not_visible`)
+- Lokaler Adapter heißt im Auswahlfeld `Bluetooth` – auch wenn Home Assistant
+  ihn unter seiner MAC (`a8:a0:92:de:cd:66_adapter`) listet –, ESPHome-Geräte
+  weiterhin `Bluetooth-Proxy (<source>)`
+- Diagnose enthält `available`, `offline_after` und `last_data_at`
+
+## 0.2.5
+
+- Kompatibilität mit Home Assistant ohne `probatio` (Fallback auf voluptuous),
+  wichtig für die Test-Umgebung und ältere Installationen
+- Hassfest: nicht unterstützte Brand-Datei `icon.svg` entfernt (erlaubt sind
+  `icon.png`, `icon@2x.png`, `logo.png` usw.)
+- Manifest mit gültigen Kategorien ergänzt (`energy.solar_batteries`, `hubs_protocols.wireless_protocols`)
+
+## 0.2.4
+
+- README nennt nur das Werkspasswort `12345678`, keine individuellen Passwörter
+- Verbindungsaufbau über den gewählten Adapter nutzt keinen „besten“ Scanner mehr
+  (`async_scanner_devices_by_address` statt `async_ble_device_from_address`),
+  dadurch bleibt der Pfad über den lokalen Adapter bzw. Proxy erhalten
+
+## 0.2.3
+
+- Einrichtungsdialog mit den Feldwerten in der Antwort (Anzeige der aktuellen
+  Auswahl in neuen Frontends), Auswahl wird beim erneuten Absenden übernommen
+- Adapter wird nur akzeptiert, wenn er in der Liste steht; ein Gerät, das nur
+  passiv gesehen wurde, übernimmt beim Auswählen seinen Scanner als Adapter
+- `async_on_form_change` für Stream-Updates: Passwort wird schon beim Tippen
+  übernommen, ohne die Geräteauswahl zu verwerfen
+- Der Absturz (leere Antwort `type: null`) bei nicht passender Adapterauswahl ist
+  behoben; ohne Geräte gibt es ein Textfeld statt eines Fehlers
+- Das Passwort wird beim Verbinden mit dem im BMS gespeicherten verglichen und
+  im Dialog als Hinweis gemeldet, es blockiert die Einrichtung aber nicht
+
+## 0.2.2
+
+- Adapterauswahl zeigt jetzt **alle** Adapter und Proxys der Installation, der
+  Adapter des Geräts steht oben und ist vorausgewählt
+- Klare Beschriftung: `Dongle (hci0_adapter)` für lokale Adapter,
+  `Bluetooth-Proxy (<source>)` für ESPHome-Proxys (vorher war der lokale Adapter
+  fälschlich als Proxy beschriftet)
+- Wird kein Adapter gewählt, verbindet die Integration über den Scanner, der das
+  Gerät zuletzt gesehen hat
+
+## 0.2.1
+
+- Geräteliste enthält auch Geräte, die gerade nicht verbunden werden können
+  (das BMS sendet keine Werbung, solange App/HA verbunden sind), statt sie zu
+  verschweigen
+- Adapterliste übernimmt alle Bluetooth-Einträge der Installation, wenn kein
+  Scanner das Gerät aktuell sieht
+- Klarere Fehlermeldung, wenn das BMS nicht sichtbar ist, getrennt von
+  „Gerät unbekannt/ausgeschaltet“
+
+## 0.2.0
+
+- **Bluetooth-Adapter im Einrichtungsdialog wählbar** (lokaler Adapter oder
+  ESPHome-Proxy); der Adapter wird am Eintrag gespeichert und für alle
+  Verbindungen verwendet
+- **Einstellungs-Passwort**: wird eingegeben, beim Verbinden mit dem im BMS
+  gespeicherten Passwort abgeglichen (Werkseinstellung `12345678`), niemals
+  ans BMS gesendet und nie in Logs oder Diagnosen angezeigt. Weicht es ab,
+  verweigert die Integration Schreibzugriffe
+- Decoder nach der offiziellen JK02-Tabelle korrigiert: Strom/Leistung
+  (Entladen = negativem Strom), Alarm-Bits, Heizer, Ladestatus, Zelltyp
+- Befehle werden bestätigt (ACK-Frame `0xC8`) und bei Bedarf einmal wiederholt
+- Datenstrom-Watchdog: neue Frames anfordern, nach 90 s ohne Daten neu verbinden
+- Brand-Assets unter `custom_components/jk_bms_ble/brand/` für HACS
+- Schalter behalten den gelernten Zustand, solange noch kein Settings-Frame da ist
+
+## 0.1.4
+
+- Brand-Assets (`icon.png`, `icon.svg`) in `custom_components/jk_bms_ble` und `brand/`
+  für HACS und die Geräteanzeige
+
+## 0.1.3
+
+- Kategorien wieder entfernt (Schlüssel ist in HA noch nicht gültig)
+- Tests erlauben den D-Bus-Socket, damit das Bluetooth-Setup in der CI läuft
+
+## 0.1.2
+
+- Manifest um Kategorien ergänzt (HACS-Prüfung)
+- CI installiert die Zusatzabhängigkeiten des Bluetooth-Setups (`aiousbwatcher`, `pyserial`)
+
+## 0.1.1
+
+- Verbindungsaufbau robuster: die erste GATT-Verbindung wird nur einmal versucht
+  (der zweite Versuch innerhalb von `establish_connection` kann bei einer
+  blockierten Einzelverbindung Minuten dauern), Wiederholungen übernimmt die
+  Reconnect-Schleife mit Backoff
+- Bei unbekannter Zellanzahl werden Zellen 9–32 nachgeliefert, sobald der
+  Settings-Frame eintrifft; Diagnoseentitäten sind ohne Settings sofort verfügbar
+
+## 0.1.0
+
+Erste Version.
+
+- Automatische Bluetooth-Erkennung von JK BMS (`JK_*`, `JK-*`) inklusive
+  Bestätigungsdialog mit Modell, Hardware, Firmware und Seriennummer
+- Manuelle Einrichtung über die Liste der Bluetooth-Geräte, wenn das BMS umbenannt wurde
+- Eigener JK02-32S-Decoder (Frames 0x01/0x02/0x03, Checksummenprüfung, Reassembly)
+- Dauerverbindung und Intervall-Modus (Standard 60 s) umschaltbar
+- Sensoren für Zellspannungen, Ströme, Leistung, SOC, SOH, Kapazitäten, Zyklen,
+  Temperaturen, Balancer und Alarme
+- Binärsensoren für Laden, Entladen, Balancing, MOSFETs und Alarm
+- Schalter für Lade-MOSFET, Entlade-MOSFET und Balancer mit Bestätigung durch das BMS
+- Diagnose-Download mit Rohframe für die Fehlersuche

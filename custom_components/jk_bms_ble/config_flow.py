@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from collections.abc import Iterable
 from typing import Any
 
 try:  # Home Assistant 2026.x
@@ -17,7 +16,6 @@ from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
     async_current_scanners,
     async_discovered_service_info,
-    async_scanner_devices_by_address,
 )
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_ADDRESS
@@ -36,7 +34,13 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .bt import async_ble_device
+from .bt import (
+    adapter_label,
+    async_ble_device,
+    async_scanner_sources,
+    async_wait_for_addresses,
+    is_local_source,
+)
 from .const import (
     CONF_ADAPTER,
     CONF_PASSWORD,
@@ -57,6 +61,8 @@ JK_SERVICE_UUID = "0000ffe0-0000-1000-8000-00805f9b34fb"
 _HCI = re.compile(r"hci\d+")
 _MAC = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", re.IGNORECASE)
 DOMAIN_BLUETOOTH = "bluetooth"
+# Sleepy BMS units need an active scan to show up again.
+_WAIT_FOR_ADVERTISEMENT = 25.0
 
 
 class NothingDiscoveredError(Exception):
@@ -315,8 +321,10 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
     def _local_adapter_sources(self) -> set[str]:
         """Return the scanner sources of the bluetooth adapters of this host.
 
-        Only the devices of the bluetooth config entries are inspected, so a
-        proxy is never mistaken for an adapter.
+        Both the adapter names (``hci0``) and the MACs of the radios are
+        collected: Home Assistant 2026.12 reports advertisements with the MAC
+        of the adapter as source. Only the devices of the bluetooth config
+        entries are inspected, so a proxy is never mistaken for an adapter.
         """
         sources: set[str] = set()
         registry = async_get_device_registry(self.hass)
@@ -326,18 +334,15 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             address = str(entry.data.get(CONF_ADDRESS, ""))
             if not address:
                 continue
+            sources.add(f"hci{entry.data.get('hci', 0)}")
+            sources.add(str(entry.unique_id or address))
             # Adapters carry the MAC of the radio, proxies only the ESPHost MAC.
             devices = registry.devices.get_devices_for_config_entry_id(entry.entry_id)
-            radios = [
-                connection[1]
-                for device in devices
-                for connection in device.connections
-                if connection[0] == CONNECTION_BLUETOOTH
-            ]
-            if not radios:
-                continue
-            sources.add(f"hci{entry.data.get('hci', 0)}")
-            sources.update(f"{radio}_adapter" for radio in radios)
+            for device in devices:
+                for connection in device.connections:
+                    if connection[0] == CONNECTION_BLUETOOTH:
+                        sources.add(connection[1])
+                        sources.add(f"{connection[1]}_adapter")
         return sorted(sources)
 
     def _async_adapter_options(self, address: str | None) -> list[tuple[str, str]]:
@@ -345,18 +350,16 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         options: dict[str, str] = {}
         local = self._local_adapter_sources()
         for source in self._async_device_sources(address):
-            options[source] = _adapter_label(self.hass, source, local)
+            options[source] = adapter_label(source, local)
         for source in self._async_all_sources():
-            options.setdefault(source, _adapter_label(self.hass, source, local))
+            options.setdefault(source, adapter_label(source, local))
         if self._adapter:
-            options.setdefault(
-                self._adapter, _adapter_label(self.hass, self._adapter, local)
-            )
+            options.setdefault(self._adapter, adapter_label(self._adapter, local))
         return sorted(
             options.items(),
             key=lambda item: (
                 item[0] != self._adapter,
-                not _is_local(item[0]),
+                not is_local_source(item[0], local),
                 item[0],
             ),
         )
@@ -365,11 +368,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         """Return the scanners (adapter or proxy) that reported the device."""
         if not address:
             return []
-        sources: list[str] = []
-        for found in _async_scanner_devices(self.hass, address):
-            source = str(found.scanner.source)
-            if source not in sources:
-                sources.append(source)
+        sources = async_scanner_sources(self.hass, address)
         info = self._discovered.get(address)
         if info is not None and info.source not in sources:
             sources.append(info.source)
@@ -424,9 +423,21 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             return None
         # Any advertising path is good enough: blocking a setup only because the
         # chosen adapter has no fresh advertisement helps nobody.
-        ble_device = _async_ble_device(self.hass, self._address, None)
+        ble_device = self._async_ble_device()
+        if ble_device is None:
+            # Sleepy devices advertise rarely and a passive scanner may have
+            # missed the last packet: hold an active scan for a moment.
+            _LOGGER.debug(
+                "%s is not advertised right now, waiting for %s",
+                self._address,
+                _WAIT_FOR_ADVERTISEMENT,
+            )
+            await async_wait_for_addresses(
+                self.hass, [self._address], _WAIT_FOR_ADVERTISEMENT
+            )
+            ble_device = self._async_ble_device()
         _LOGGER.debug(
-            "Setup of %s via %s: BluetoothScannerDevice %s",
+            "Setup of %s via %s: BLEDevice %s",
             self._address,
             self._adapter,
             ble_device,
@@ -451,12 +462,23 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             self._probe_error = "timeout"
         except BleakError as err:
             _LOGGER.debug("Probe of %s failed: %s", self._address, err)
-            self._probe_error = "cannot_connect"
+            # The BMS answers a second central with a disconnect; that happens
+            # while the JK app or another integration holds the link.
+            self._probe_error = (
+                "in_use"
+                if "disconnect" in str(err).lower()
+                or "not connected" in str(err).lower()
+                else "cannot_connect"
+            )
         finally:
             await transport.async_disconnect()
         if transport.password_matches is False:
             self._password_wrong = True
         return transport.device_info
+
+    def _async_ble_device(self) -> Any:
+        """Return the BMS via the chosen adapter, or via any scanner."""
+        return async_ble_device(self.hass, self._address or "", self._adapter)
 
     @staticmethod
     @callback
@@ -504,35 +526,6 @@ def _select(pairs: list[tuple[str, str]], selected: str | None) -> SelectSelecto
     )
 
 
-def _is_local(source: str) -> bool:
-    """Return True for a local adapter source.
-
-    Home Assistant binds the adapter to its MAC (``a8:a0:92:de:cd:66_adapter``),
-    older releases and some proxies use ``hci0`` / ``hci0_adapter``.
-    """
-    if _HCI.fullmatch(source):
-        return True
-    return source.endswith(ADAPTER_SOURCE_SUFFIX)
-
-
-def _adapter_label(
-    hass: Any,
-    source: str,
-    local: set[str] | None = None,
-) -> str:
-    """Label a scanner source as local adapter or proxy."""
-    if _is_local(source) or (local and source in local):
-        return "Bluetooth"
-    return f"Bluetooth-Proxy ({source})"
-
-
-def _async_scanner_devices(hass: Any, address: str | None) -> Iterable[Any]:
-    """Return the scanner results of an address."""
-    if not address:
-        return ()
-    return async_scanner_devices_by_address(hass, address, connectable=True)
-
-
 def _device_options(devices: list[BluetoothServiceInfoBleak]) -> list[tuple[str, str]]:
     """Return address/label pairs; labels stay short for the new frontend."""
     options: list[tuple[str, str]] = []
@@ -550,8 +543,3 @@ def _device_options(devices: list[BluetoothServiceInfoBleak]) -> list[tuple[str,
 def _is_mac(value: str | None) -> bool:
     """Return True for a (upper case) bluetooth address with colons."""
     return bool(value) and bool(_MAC.fullmatch(value))
-
-
-def _async_ble_device(hass: Any, address: str, adapter: str | None) -> Any:
-    """Return the BLEDevice of the address, preferably via the chosen adapter."""
-    return async_ble_device(hass, address, adapter)

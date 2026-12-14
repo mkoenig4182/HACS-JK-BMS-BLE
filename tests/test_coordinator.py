@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from custom_components.jk_bms_ble import config_flow, protocol
+from custom_components.jk_bms_ble import bt, protocol
 from custom_components.jk_bms_ble.const import (
     CONF_OFFLINE_AFTER,
     MODE_INTERVAL,
@@ -80,12 +80,29 @@ def test_offline_grace_period() -> None:
 
 def test_local_adapter_label() -> None:
     """The local adapter is called Bluetooth, even when listed with its MAC."""
-    assert config_flow._is_local("hci0")
-    assert config_flow._is_local("hci0_adapter")
-    assert config_flow._is_local("a8:a0:92:de:cd:66_adapter")
-    assert not config_flow._is_local("30:c9:22:ef:1e:e2")
-    assert config_flow._adapter_label(None, "hci0") == "Bluetooth"
-    assert config_flow._adapter_label(None, "a8:a0:92:de:cd:66_adapter") == "Bluetooth"
-    assert config_flow._adapter_label(None, "30:c9:22:ef:1e:e2") == (
-        "Bluetooth-Proxy (30:c9:22:ef:1e:e2)"
+    assert bt.is_local_source("hci0")
+    assert bt.is_local_source("hci0_adapter")
+    assert bt.is_local_source("a8:a0:92:de:cd:66_adapter")
+    assert not bt.is_local_source("30:c9:22:ef:1e:e2")
+    # Home Assistant 2026.12 reports the MAC of the radio as source.
+    assert bt.is_local_source("A8:A0:92:DE:CD:66", ["hci0", "A8:A0:92:DE:CD:66"])
+    assert bt.adapter_label("A8:A0:92:DE:CD:66", ["hci0", "A8:A0:92:DE:CD:66"]) == (
+        "Bluetooth"
     )
+    assert bt.adapter_label("hci0") == "Bluetooth"
+    assert bt.adapter_label("a8:a0:92:de:cd:66_adapter") == "Bluetooth"
+    assert (
+        bt.adapter_label("30:c9:22:ef:1e:e2") == "Bluetooth-Proxy (30:c9:22:ef:1e:e2)"
+    )
+
+
+def test_address_spellings_cover_upper_and_lower_case() -> None:
+    """Lookups must work with the upper case addresses of HA 2026.12."""
+    assert bt.address_spellings("c8:47:80:2a:3b:51") == [
+        "c8:47:80:2a:3b:51",
+        "C8:47:80:2A:3B:51",
+    ]
+    assert bt.address_spellings("C8:47:80:2A:3B:51") == [
+        "C8:47:80:2A:3B:51",
+        "c8:47:80:2a:3b:51",
+    ]

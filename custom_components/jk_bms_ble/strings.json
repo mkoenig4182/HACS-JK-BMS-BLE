@@ -30,7 +30,8 @@
       "timeout": "The BMS did not answer. Close the JK app and try again.",
       "not_a_jk_bms": "The device did not answer with a JK BMS identification frame.",
       "invalid_password": "The password must contain digits only.",
-      "device_not_visible": "The BMS is not visible over Bluetooth. Make sure it is switched on, in range and that the JK app is not connected."
+      "device_not_visible": "The BMS is not visible over Bluetooth. Make sure it is switched on, in range and that the JK app is not connected.",
+      "in_use": "The BMS closed the connection. Is the JK app or another program just connected to it? Only one connection at a time is possible."
     }
   },
   "options": {

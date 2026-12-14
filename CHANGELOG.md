@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.3
+
+- **Bluetooth-Suche repariert:** Home Assistant 2026.12 meldet Werbepakete mit
+  Adresse in Großbuchstaben (`C8:47:80:2A:3B:51`). Verbindung, Scan-Callback
+  und Adapterliste versuchen jetzt beide Schreibweisen – zuvor blieb jeder
+  Verbindungsversuch bei „Das BMS ist über Bluetooth nicht sichtbar.“
+- Einrichtung wartet kurz (bis 25 s) auf ein frisches Werbepaket, statt sofort
+  abzubrechen
+- Lokaler Adapter heißt wieder `Bluetooth` (erkannt an der Adapter-Adresse),
+  Proxys bleiben `Bluetooth-Proxy (<Adresse>)`
+- Neue Meldung, wenn das BMS die Verbindung beendet (JK-App oder anderes
+  Programm gerade verbunden)
+
 ## 0.4.2
 
 - Einrichtung an **deinem** System verifiziert: die Geräteliste enthält nur die

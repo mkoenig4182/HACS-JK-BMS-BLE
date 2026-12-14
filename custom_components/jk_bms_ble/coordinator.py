@@ -12,14 +12,13 @@ from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
 from homeassistant.components.bluetooth import (
     BluetoothScanningMode,
-    async_register_callback,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .bt import async_ble_device
+from .bt import async_ble_device, async_register_address_callback
 from .const import (
     CONF_ADAPTER,
     CONF_INTERVAL,
@@ -107,10 +106,10 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         self._switch_listeners: list[Callable[[], None]] = []
         self._info_listeners: list[Callable[[], None]] = []
         self._last_frame_at = 0.0
-        self._unregister_scan: Callable[[], None] = async_register_callback(
+        self._unregister_scan: Callable[[], None] = async_register_address_callback(
             hass,
             callback(lambda service_info, change: None),
-            {"address": address},
+            address,
             BluetoothScanningMode.ACTIVE,
         )
 

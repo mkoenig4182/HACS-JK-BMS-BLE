@@ -118,7 +118,7 @@ def _probe_success(info: DeviceInfo | None = DEVICE_INFO) -> Iterator[FakeProbe]
             return_value=transport,
         ),
         patch(
-            "custom_components.jk_bms_ble.config_flow.async_scanner_devices_by_address",
+            "custom_components.jk_bms_ble.bt.async_scanner_devices_by_address",
             side_effect=_scanners,
         ),
         patch(
@@ -287,7 +287,7 @@ async def test_user_manual_setup(hass: HomeAssistant) -> None:
             side_effect=lambda hass, connectable=True: [info] if connectable else [],
         ),
         patch(
-            "custom_components.jk_bms_ble.config_flow.async_scanner_devices_by_address",
+            "custom_components.jk_bms_ble.bt.async_scanner_devices_by_address",
             side_effect=_scanners,
         ),
         patch(
@@ -336,7 +336,7 @@ async def test_adapter_options_and_labels(hass: HomeAssistant) -> None:
             side_effect=lambda hass, connectable=True: [info] if connectable else [],
         ),
         patch(
-            "custom_components.jk_bms_ble.config_flow.async_scanner_devices_by_address",
+            "custom_components.jk_bms_ble.bt.async_scanner_devices_by_address",
             return_value=[Found(LOCAL_SOURCE)],
         ),
         patch(
@@ -478,7 +478,7 @@ async def test_local_adapter_is_labelled_alongside_a_proxy(
             side_effect=lambda hass, connectable=True: [info] if connectable else [],
         ),
         patch(
-            "custom_components.jk_bms_ble.config_flow.async_scanner_devices_by_address",
+            "custom_components.jk_bms_ble.bt.async_scanner_devices_by_address",
             return_value=[],
         ),
         patch(
@@ -514,7 +514,7 @@ async def test_address_becomes_free_text_after_failure(hass: HomeAssistant) -> N
             side_effect=lambda hass, connectable=True: [info] if connectable else [],
         ),
         patch(
-            "custom_components.jk_bms_ble.config_flow.async_scanner_devices_by_address",
+            "custom_components.jk_bms_ble.bt.async_scanner_devices_by_address",
             side_effect=_scanners,
         ),
         patch(
@@ -553,7 +553,7 @@ async def test_user_probe_fails(hass: HomeAssistant) -> None:
             return_value=[info],
         ),
         patch(
-            "custom_components.jk_bms_ble.config_flow.async_scanner_devices_by_address",
+            "custom_components.jk_bms_ble.bt.async_scanner_devices_by_address",
             return_value=[],
         ),
         patch(
@@ -578,3 +578,51 @@ def test_jk_name_matching() -> None:
     assert not looks_like_jk_bms("JBL Flip")
     assert not looks_like_jk_bms("JK")
     assert not looks_like_jk_bms(None)
+
+
+async def test_upper_case_advertisement_is_found(hass: HomeAssistant) -> None:
+    """HA 2026.12 reports the address in upper case, the entry uses lower case."""
+    seen: list[str] = []
+    probe = FakeProbe()
+
+    def _lookup(_hass, address, connectable=True):
+        seen.append(address)
+        if address == "C8:47:80:2A:3B:51":
+            return BLEDevice("C8:47:80:2A:3B:51", "411122C1369", None)
+        return None
+
+    def _wait(_hass, addresses, timeout=0):
+        return "C8:47:80:2A:3B:51"
+
+    with (
+        patch(
+            "custom_components.jk_bms_ble.bt.async_ble_device_from_address",
+            side_effect=_lookup,
+        ),
+        patch(
+            "custom_components.jk_bms_ble.bt.async_scanner_devices_by_address",
+            return_value=[],
+        ),
+        patch(
+            "custom_components.jk_bms_ble.bt.async_wait_for_addresses",
+            side_effect=_wait,
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_wait_for_addresses",
+            side_effect=_wait,
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.ProbeTransport",
+            return_value=probe,
+        ),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {CONF_ADDRESS: "c8:47:80:2a:3b:51", CONF_PASSWORD: "12345678"},
+        )
+    assert result["type"] is FlowResultType.CREATE_ENTRY, result
+    assert "C8:47:80:2A:3B:51" in seen
+    assert probe.connected_to == "C8:47:80:2A:3B:51"

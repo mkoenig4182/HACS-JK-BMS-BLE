@@ -1,0 +1,360 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "JK BMS (BLE)",
+        "description": "Wähle das BMS und den Bluetooth-Adapter (oder Proxy), der die Verbindung aufbaut. Fragt die JK-App nach einem Passwort, hier das Einstellungs-Passwort eintragen.\n\nSolange Home Assistant verbunden ist, kann die JK-App nicht verbinden.",
+        "data": {
+          "address": "Gerät",
+          "adapter": "Bluetooth-Adapter",
+          "password": "Einstellungs-Passwort (optional, PIN)"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "JK BMS gefunden",
+        "description": "**{name}** ({address}) einrichten?\n\nModell: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerie: {serial_number}",
+        "data": {
+          "adapter": "Bluetooth-Adapter",
+          "password": "Einstellungs-Passwort (optional, PIN)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
+      "no_devices_found": "Keine BLE-Geräte gefunden. BMS in Reichweite bringen und JK-App trennen.",
+      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
+      "not_a_jk_bms": "Das Gerät hat nicht mit einem JK-BMS-Erkennungsframe geantwortet."
+    },
+    "error": {
+      "cannot_connect": "Verbindung zum BMS fehlgeschlagen. JK-App schließen und Reichweite prüfen.",
+      "device_not_found": "Das BMS ist beim Bluetooth-Adapter unbekannt oder ausgeschaltet.",
+      "timeout": "Das BMS hat nicht geantwortet. JK-App schließen und erneut versuchen.",
+      "not_a_jk_bms": "Das Gerät hat nicht mit einem JK-BMS-Erkennungsframe geantwortet.",
+      "invalid_password": "Das Passwort darf nur Ziffern enthalten.",
+      "device_not_visible": "Das BMS ist über Bluetooth nicht sichtbar. Prüfe, ob es eingeschaltet und in Reichweite ist und ob die JK-App gerade verbunden ist.",
+      "in_use": "Das BMS hat die Verbindung beendet. Ist die JK-App oder ein anderes Programm gerade mit dem BMS verbunden? Es ist nur eine Verbindung gleichzeitig möglich."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Verbindung",
+        "description": "Das BMS gilt als nicht verfügbar, wenn innerhalb der Zeit keine Daten ankommen.",
+        "data": {
+          "mark_offline": "Ohne Daten als nicht verfügbar markieren",
+          "offline_after": "Offline nach"
+        }
+      }
+    },
+    "error": {
+      "invalid_password": "Das Passwort darf nur Ziffern enthalten."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "total_voltage": {
+        "name": "Gesamtspannung"
+      },
+      "current": {
+        "name": "Strom"
+      },
+      "power": {
+        "name": "Leistung"
+      },
+      "charging_power": {
+        "name": "Ladeleistung"
+      },
+      "discharging_power": {
+        "name": "Entladeleistung"
+      },
+      "state_of_charge": {
+        "name": "Ladezustand"
+      },
+      "state_of_health": {
+        "name": "Gesundheitszustand"
+      },
+      "capacity_remaining": {
+        "name": "Restkapazität"
+      },
+      "capacity_nominal": {
+        "name": "Nennkapazität"
+      },
+      "cycle_count": {
+        "name": "Zyklen"
+      },
+      "total_charging_cycle_capacity": {
+        "name": "Geladene Energie"
+      },
+      "total_runtime": {
+        "name": "Laufzeit"
+      },
+      "average_cell_voltage": {
+        "name": "Zellspannung Ø"
+      },
+      "delta_cell_voltage": {
+        "name": "Zellspannungsdifferenz"
+      },
+      "max_voltage_cell": {
+        "name": "Höchste Zelle"
+      },
+      "min_voltage_cell": {
+        "name": "Niedrigste Zelle"
+      },
+      "mosfet_temperature": {
+        "name": "MOSFET-Temperatur"
+      },
+      "temperature_1": {
+        "name": "Zelltemperatur 1"
+      },
+      "temperature_2": {
+        "name": "Zelltemperatur 2"
+      },
+      "balance_current": {
+        "name": "Balancer-Strom"
+      },
+      "balancer_status": {
+        "name": "Balancer-Status",
+        "state": {
+          "0": "Aus",
+          "1": "Balancing beim Laden",
+          "2": "Balancing beim Entladen"
+        }
+      },
+      "faults": {
+        "name": "Aktive Alarme"
+      },
+      "nominal_capacity_settings": {
+        "name": "Eingestellte Kapazität"
+      },
+      "device_model": {
+        "name": "Modell"
+      },
+      "manufacturing_date": {
+        "name": "Herstellungsdatum"
+      },
+      "cell_voltage_1": {
+        "name": "Zelle 1 Spannung"
+      },
+      "cell_resistance_1": {
+        "name": "Zelle 1 Widerstand"
+      },
+      "cell_voltage_2": {
+        "name": "Zelle 2 Spannung"
+      },
+      "cell_resistance_2": {
+        "name": "Zelle 2 Widerstand"
+      },
+      "cell_voltage_3": {
+        "name": "Zelle 3 Spannung"
+      },
+      "cell_resistance_3": {
+        "name": "Zelle 3 Widerstand"
+      },
+      "cell_voltage_4": {
+        "name": "Zelle 4 Spannung"
+      },
+      "cell_resistance_4": {
+        "name": "Zelle 4 Widerstand"
+      },
+      "cell_voltage_5": {
+        "name": "Zelle 5 Spannung"
+      },
+      "cell_resistance_5": {
+        "name": "Zelle 5 Widerstand"
+      },
+      "cell_voltage_6": {
+        "name": "Zelle 6 Spannung"
+      },
+      "cell_resistance_6": {
+        "name": "Zelle 6 Widerstand"
+      },
+      "cell_voltage_7": {
+        "name": "Zelle 7 Spannung"
+      },
+      "cell_resistance_7": {
+        "name": "Zelle 7 Widerstand"
+      },
+      "cell_voltage_8": {
+        "name": "Zelle 8 Spannung"
+      },
+      "cell_resistance_8": {
+        "name": "Zelle 8 Widerstand"
+      },
+      "cell_voltage_9": {
+        "name": "Zelle 9 Spannung"
+      },
+      "cell_resistance_9": {
+        "name": "Zelle 9 Widerstand"
+      },
+      "cell_voltage_10": {
+        "name": "Zelle 10 Spannung"
+      },
+      "cell_resistance_10": {
+        "name": "Zelle 10 Widerstand"
+      },
+      "cell_voltage_11": {
+        "name": "Zelle 11 Spannung"
+      },
+      "cell_resistance_11": {
+        "name": "Zelle 11 Widerstand"
+      },
+      "cell_voltage_12": {
+        "name": "Zelle 12 Spannung"
+      },
+      "cell_resistance_12": {
+        "name": "Zelle 12 Widerstand"
+      },
+      "cell_voltage_13": {
+        "name": "Zelle 13 Spannung"
+      },
+      "cell_resistance_13": {
+        "name": "Zelle 13 Widerstand"
+      },
+      "cell_voltage_14": {
+        "name": "Zelle 14 Spannung"
+      },
+      "cell_resistance_14": {
+        "name": "Zelle 14 Widerstand"
+      },
+      "cell_voltage_15": {
+        "name": "Zelle 15 Spannung"
+      },
+      "cell_resistance_15": {
+        "name": "Zelle 15 Widerstand"
+      },
+      "cell_voltage_16": {
+        "name": "Zelle 16 Spannung"
+      },
+      "cell_resistance_16": {
+        "name": "Zelle 16 Widerstand"
+      },
+      "cell_voltage_17": {
+        "name": "Zelle 17 Spannung"
+      },
+      "cell_resistance_17": {
+        "name": "Zelle 17 Widerstand"
+      },
+      "cell_voltage_18": {
+        "name": "Zelle 18 Spannung"
+      },
+      "cell_resistance_18": {
+        "name": "Zelle 18 Widerstand"
+      },
+      "cell_voltage_19": {
+        "name": "Zelle 19 Spannung"
+      },
+      "cell_resistance_19": {
+        "name": "Zelle 19 Widerstand"
+      },
+      "cell_voltage_20": {
+        "name": "Zelle 20 Spannung"
+      },
+      "cell_resistance_20": {
+        "name": "Zelle 20 Widerstand"
+      },
+      "cell_voltage_21": {
+        "name": "Zelle 21 Spannung"
+      },
+      "cell_resistance_21": {
+        "name": "Zelle 21 Widerstand"
+      },
+      "cell_voltage_22": {
+        "name": "Zelle 22 Spannung"
+      },
+      "cell_resistance_22": {
+        "name": "Zelle 22 Widerstand"
+      },
+      "cell_voltage_23": {
+        "name": "Zelle 23 Spannung"
+      },
+      "cell_resistance_23": {
+        "name": "Zelle 23 Widerstand"
+      },
+      "cell_voltage_24": {
+        "name": "Zelle 24 Spannung"
+      },
+      "cell_resistance_24": {
+        "name": "Zelle 24 Widerstand"
+      },
+      "cell_voltage_25": {
+        "name": "Zelle 25 Spannung"
+      },
+      "cell_resistance_25": {
+        "name": "Zelle 25 Widerstand"
+      },
+      "cell_voltage_26": {
+        "name": "Zelle 26 Spannung"
+      },
+      "cell_resistance_26": {
+        "name": "Zelle 26 Widerstand"
+      },
+      "cell_voltage_27": {
+        "name": "Zelle 27 Spannung"
+      },
+      "cell_resistance_27": {
+        "name": "Zelle 27 Widerstand"
+      },
+      "cell_voltage_28": {
+        "name": "Zelle 28 Spannung"
+      },
+      "cell_resistance_28": {
+        "name": "Zelle 28 Widerstand"
+      },
+      "cell_voltage_29": {
+        "name": "Zelle 29 Spannung"
+      },
+      "cell_resistance_29": {
+        "name": "Zelle 29 Widerstand"
+      },
+      "cell_voltage_30": {
+        "name": "Zelle 30 Spannung"
+      },
+      "cell_resistance_30": {
+        "name": "Zelle 30 Widerstand"
+      },
+      "cell_voltage_31": {
+        "name": "Zelle 31 Spannung"
+      },
+      "cell_resistance_31": {
+        "name": "Zelle 31 Widerstand"
+      },
+      "cell_voltage_32": {
+        "name": "Zelle 32 Spannung"
+      },
+      "cell_resistance_32": {
+        "name": "Zelle 32 Widerstand"
+      }
+    },
+    "binary_sensor": {
+      "charging": {
+        "name": "Laden"
+      },
+      "discharging": {
+        "name": "Entladen"
+      },
+      "balancing": {
+        "name": "Balancing"
+      },
+      "charging_mosfet": {
+        "name": "Lade-MOSFET"
+      },
+      "discharging_mosfet": {
+        "name": "Entlade-MOSFET"
+      },
+      "fault": {
+        "name": "Alarm"
+      }
+    },
+    "switch": {
+      "charging_mosfet": {
+        "name": "Lade-MOSFET"
+      },
+      "discharging_mosfet": {
+        "name": "Entlade-MOSFET"
+      },
+      "balancer": {
+        "name": "Balancer"
+      }
+    }
+  }
+}
