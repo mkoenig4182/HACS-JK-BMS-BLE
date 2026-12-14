@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1
+
+- Verbindungsaufbau robuster: die erste GATT-Verbindung wird nur einmal versucht
+  (der zweite Versuch innerhalb von `establish_connection` kann bei einer
+  blockierten Einzelverbindung Minuten dauern), Wiederholungen übernimmt die
+  Reconnect-Schleife mit Backoff
+- Bei unbekannter Zellanzahl werden Zellen 9–32 nachgeliefert, sobald der
+  Settings-Frame eintrifft; Diagnoseentitäten sind ohne Settings sofort verfügbar
+
 ## 0.1.0
 
 Erste Version.

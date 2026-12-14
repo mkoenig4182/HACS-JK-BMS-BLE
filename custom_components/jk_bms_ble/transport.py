@@ -88,7 +88,7 @@ class JkBmsTransport:
             BleakClientWithServiceCache,
             ble_device,
             name or ble_device.address,
-            max_attempts=2,
+            max_attempts=1,
             disconnected_callback=disconnected_callback,
             use_services_cache=True,
             timeout=CONNECT_TIMEOUT,

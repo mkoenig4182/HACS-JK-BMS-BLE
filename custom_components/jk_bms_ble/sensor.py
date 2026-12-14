@@ -317,13 +317,16 @@ async def async_setup_entry(
     @callback
     def _add_more_cells() -> None:
         settings = coordinator.settings
-        if settings is None or settings.cell_count <= known[0]:
+        if settings is None:
+            return
+        cell_count = settings.cell_count or MAX_CELLS
+        if cell_count <= known[0]:
             return
         new = [
             JkBmsSensor(coordinator, entry, description)
-            for description in _cell_descriptions(settings.cell_count)[known[0] * 2 :]
+            for description in _cell_descriptions(cell_count)[known[0] * 2 :]
         ]
-        known[0] = min(settings.cell_count, MAX_CELLS)
+        known[0] = min(cell_count, MAX_CELLS)
         if new:
             async_add_entities(new)
 
