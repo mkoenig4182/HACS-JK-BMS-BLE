@@ -100,8 +100,7 @@ class JkBmsBinarySensor(JkBmsEntity, BinarySensorEntity):
         description: JkBmsBinarySensorDescription,
     ) -> None:
         """Initialize the binary sensor."""
-        super().__init__(coordinator, entry, description.key)
-        self.entity_description = description
+        super().__init__(coordinator, entry, description.key, description)
 
     @property
     def is_on(self) -> bool | None:

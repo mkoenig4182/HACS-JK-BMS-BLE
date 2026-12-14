@@ -281,8 +281,6 @@ async def test_rejected_write(hass: HomeAssistant) -> None:
     """A refused write raises an error and sends no blind retry."""
 
     class RejectingTransport(FakeTransport):
-        rejected_once = False
-
         async def async_send(self, register, value=0, length=0):
             self.writes.append((register, value, length))
             rejected = register in (
@@ -290,18 +288,18 @@ async def test_rejected_write(hass: HomeAssistant) -> None:
                 protocol.REG_DISCHARGING_SWITCH,
                 protocol.REG_BALANCER_SWITCH,
             )
-            if register == protocol.REG_SETTINGS_PASSWORD:
-                rejected = self.rejected_once
-                self.rejected_once = True
             self._handle_notification(None, _ack_frame(0x02 if rejected else 0x01))
+            if rejected:
+                # The BMS reports the old state back, it did not change.
+                self._handle_notification(None, self._settings)
 
-    transport = FakeTransport(*transport_frames())
-    transport.reject_writes = True
+    transport = RejectingTransport(*transport_frames())
     await _setup(hass, transport)
+    coordinator = transport_coordinator(hass)
+    # The switch is currently on (settings frame), turning it off is refused.
+    assert coordinator.switch_state(protocol.REG_BALANCER_SWITCH) is True
     with pytest.raises(HomeAssistantError):
-        await transport_coordinator(hass).async_write_switch(
-            protocol.REG_BALANCER_SWITCH, enabled=False
-        )
+        await coordinator.async_write_switch(protocol.REG_BALANCER_SWITCH, enabled=False)
     assert (protocol.REG_BALANCER_SWITCH, 0, 4) in transport.writes
 
 

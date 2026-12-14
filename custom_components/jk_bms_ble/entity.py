@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import pathlib
+from typing import Any
 
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -47,10 +48,17 @@ class JkBmsEntity(CoordinatorEntity[JkBmsCoordinator]):
         coordinator: JkBmsCoordinator,
         entry: JkBmsConfigEntry,
         key: str,
+        description: Any = None,
     ) -> None:
-        """Initialize the entity."""
+        """Initialize the entity.
+
+        ``description`` is needed for the object id: subclasses assign their
+        ``entity_description`` after this constructor ran.
+        """
         super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.address}-{key}"
+        if description is not None:
+            self.entity_description = description
         # The entity id is built from this name (with the device name in
         # front). Derived from the stored translation, so it does not depend on
         # the language and never falls back to a device class name.

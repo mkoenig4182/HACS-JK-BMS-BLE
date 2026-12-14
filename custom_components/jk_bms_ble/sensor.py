@@ -470,8 +470,7 @@ class JkBmsSensor(JkBmsEntity, SensorEntity):
         description: JkBmsSensorDescription,
     ) -> None:
         """Initialize the sensor."""
-        super().__init__(coordinator, entry, description.key)
-        self.entity_description = description
+        super().__init__(coordinator, entry, description.key, description)
 
     @property
     def native_value(self) -> float | int | str | None:
@@ -491,8 +490,7 @@ class JkBmsLinkSensor(JkBmsEntity, SensorEntity):
         description: SensorEntityDescription,
     ) -> None:
         """Initialize the link sensor."""
-        super().__init__(coordinator, entry, description.key)
-        self.entity_description = description
+        super().__init__(coordinator, entry, description.key, description)
 
     @property
     def native_value(self) -> float | int | None:
@@ -516,8 +514,7 @@ class JkBmsSettingsSensor(JkBmsEntity, SensorEntity):
         description: JkBmsSettingsSensorDescription,
     ) -> None:
         """Initialize the sensor."""
-        super().__init__(coordinator, entry, description.key)
-        self.entity_description = description
+        super().__init__(coordinator, entry, description.key, description)
         entry.async_on_unload(
             coordinator.async_add_switch_listener(self.async_write_ha_state),
         )

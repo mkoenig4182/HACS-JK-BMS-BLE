@@ -42,6 +42,8 @@ MAX_RETRY_DELAY: Final = 300.0
 MAX_CONNECT_ATTEMPTS: Final = 5
 # A write is confirmed by the next settings frame.
 WRITE_CONFIRM_TIMEOUT: Final = 20.0
+# A settings write during an answer to a data query is dropped by the BMS.
+WRITE_SETTLE: Final = 1.0
 # Without an acknowledgement of the first command the BMS/app pair is stuck.
 GREETING_TIMEOUT: Final = 5.0
 # Extra time to read the password from the identification frame.

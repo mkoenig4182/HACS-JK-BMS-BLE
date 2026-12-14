@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.2
+
+- **Schalter funktionieren:** die BMS-Quittung (20 Byte, Register 0xC8) wird
+  jetzt aus der rohen Benachrichtigung gelesen; vorher verschluckte der
+  Frame-Assembler sie, jeder Schreibvorgang galt als unbestätigt
+- Schreibvorgang wartet wie Batmon ~1 s nach der letzten Datenabfrage, sonst
+  quittiert das BMS den Befehl und verwirft ihn
+- Keine Blind-Wiederholung des Schreibens mehr (jede Wiederholung = neue Last
+  + weiterer Abfragezyklus); Bestätigung ist der zurückgemeldete Settings-Frame
+- `settings` wird beim Schreiben nicht mehr geleert – das löste zusätzliche
+  Geräteabfragen und im Anschluss Neuverbindungen (Piepen) aus
+- Link- und Settings-Sensoren bekommen ihre Beschreibung im Basiskonstruktor,
+  dadurch Entity-IDs mit Seriennummer
+
 ## 0.6.1
 
 - **Kein Verbindungs-Loop mehr:** eine Verbindung, die steht aber keine Daten

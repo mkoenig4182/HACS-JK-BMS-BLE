@@ -80,8 +80,7 @@ class JkBmsSwitch(JkBmsEntity, SwitchEntity):
         description: JkBmsSwitchDescription,
     ) -> None:
         """Initialize the switch."""
-        super().__init__(coordinator, entry, description.key)
-        self.entity_description = description
+        super().__init__(coordinator, entry, description.key, description)
         entry.async_on_unload(
             coordinator.async_add_switch_listener(self.async_write_ha_state),
         )

@@ -14,7 +14,6 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONNECT_TIMEOUT
 from .protocol import (
-    ACK_READY,
     CHARACTERISTIC_UUID,
     CHARACTERISTIC_UUID_NOTIFY_FALLBACK,
     CMD_CELL_INFO,
@@ -30,6 +29,7 @@ from .protocol import (
     decode_cell_data,
     decode_device_info,
     decode_settings,
+    find_acknowledgements,
     frame_type,
     normalize_password,
 )
@@ -205,22 +205,23 @@ class JkBmsTransport:
         length: int = 0,
         ack_timeout: float = ACK_TIMEOUT,
     ) -> bool:
-        """Write a command and return True if the BMS acknowledged it.
+        """Write a register and return True if the BMS took it.
 
-        Every command is answered with a 20 byte frame (register ``0xC8``);
-        the command is repeated once if the answer does not arrive.
+        A settings write must arrive while the BMS is not answering a 0x96
+        query, otherwise it is acknowledged but dropped. The settings frame
+        that follows is the real confirmation and is checked by the caller, so
+        a missing short acknowledgement is not repeated here (every write keeps
+        the BMS busy).
         """
-        for _attempt in range(2):
-            self._ack_queue = asyncio.Queue()
-            await self.async_send(register, value, length)
-            try:
-                async with asyncio.timeout(ack_timeout):
-                    await self._ack_queue.get()
-            except TimeoutError:
-                _LOGGER.debug("Register 0x%02X was not acknowledged", register)
-                continue
-            return True
-        return False
+        self._ack_queue = asyncio.Queue()
+        await self.async_send(register, value, length)
+        try:
+            async with asyncio.timeout(ack_timeout):
+                await self._ack_queue.get()
+        except TimeoutError:
+            _LOGGER.debug("Register 0x%02X was not acknowledged", register)
+            return False
+        return True
 
     async def async_disconnect(self) -> None:
         """Stop notifications and disconnect."""
@@ -249,6 +250,11 @@ class JkBmsTransport:
 
     def _handle_notification(self, _sender: Any, data: bytearray) -> None:
         """Decode notification data."""
+        # Acknowledgements are 20 byte frames that share the notification with
+        # other bytes: read them from the raw chunk, the assembler only knows
+        # the 300 byte measurement frames.
+        for _status in find_acknowledgements(data):
+            self._ack_queue.put_nowait(True)
         for frame in self._assembler.feed(data):
             self._last_frame = frame
             self._frames += 1
@@ -262,8 +268,6 @@ class JkBmsTransport:
             elif kind == FRAME_DEVICE_INFO:
                 if self.on_device_info is not None:
                     self.on_device_info(decode_device_info(frame))
-            elif kind == ACK_READY:
-                self._ack_queue.put_nowait(True)
             else:
                 _LOGGER.debug("Unknown frame type 0x%02X", kind)
 

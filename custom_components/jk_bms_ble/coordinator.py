@@ -39,6 +39,7 @@ from .const import (
     STALE_TIMEOUT_INTERVAL,
     STALE_TIMEOUT_PERSISTENT,
     WRITE_CONFIRM_TIMEOUT,
+    WRITE_SETTLE,
 )
 from .protocol import (
     CMD_CELL_INFO,
@@ -107,6 +108,7 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         self._switch_listeners: list[Callable[[], None]] = []
         self._info_listeners: list[Callable[[], None]] = []
         self._last_frame_at = 0.0
+        self._last_query_at: float | None = None
         self._connect_failures = 0
         self.connect_count = 0
         self.frame_count = 0
@@ -385,7 +387,7 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             if idle > timeout / 3:
                 # A request that is acknowledged restarts the stream.
                 await self._async_send(CMD_CELL_INFO)
-            if self.settings is None:
+            if self.settings is None and idle > timeout / 3:
                 await self._async_send(CMD_DEVICE_INFO)
 
     async def _async_send(self, register: int, value: int = 0, length: int = 0) -> None:
@@ -394,6 +396,8 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             await self._transport.async_send(register, value, length)
         except BleakError as err:
             _LOGGER.debug("%s: write failed: %s", self.address, err)
+        else:
+            self._last_query_at = self.hass.loop.time()
 
     async def _async_update_data(self) -> CellData | None:
         """Return the last frame (data is pushed, nothing is polled)."""
@@ -425,12 +429,16 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         if current is not None and current is enabled:
             return
         await self._check_password()
-        self.settings = None
-        if not await self._transport.async_send_with_ack(
-            register, 1 if enabled else 0, 4
-        ):
-            raise HomeAssistantError("The BMS did not acknowledge the change")
-        # The settings frame confirms the state, it is sent on request.
+        # A write that arrives while the BMS still answers a 0x96 query is
+        # acknowledged but dropped: keep the pause since the last query.
+        last = self._last_query_at
+        if last is not None:
+            wait = WRITE_SETTLE - (self.hass.loop.time() - last)
+            if wait > 0:
+                await asyncio.sleep(wait)
+        await self._transport.async_send(register, 1 if enabled else 0, 4)
+        # The BMS answers the write with the settings frame; ask for it in case
+        # the answer was cut short (this also restarts the data stream).
         await self._async_send(CMD_CELL_INFO)
         deadline = self.hass.loop.time() + WRITE_CONFIRM_TIMEOUT
         while self.hass.loop.time() < deadline:
