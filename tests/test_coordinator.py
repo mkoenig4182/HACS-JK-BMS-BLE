@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import MagicMock, patch
 
-from custom_components.jk_bms_ble import bt, protocol
+from custom_components.jk_bms_ble import bt, protocol, transport
 from custom_components.jk_bms_ble.const import (
     CONF_OFFLINE_AFTER,
     MAX_CONNECT_ATTEMPTS,
@@ -154,3 +154,9 @@ async def test_link_loop_gives_up_after_five_attempts(hass) -> None:
     await asyncio.wait_for(coordinator._async_link_loop(), 5)
     assert attempts == MAX_CONNECT_ATTEMPTS
     assert "reload" in coordinator.last_error
+
+
+def test_transport_has_no_hidden_retries() -> None:
+    """Every connection makes the BMS beep, the coordinator counts them."""
+    assert transport.CONNECT_ATTEMPTS == 1
+    assert transport.CONNECT_MAX_ATTEMPTS == 1
