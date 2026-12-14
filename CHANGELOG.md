@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- Geräteliste zeigt nur noch Bluetooth-Geräte und BMS-Geräte (aus anderen
+  Integrationen wie Batmon), nicht mehr jedes Advertisement im Funkbereich
+- Antwortet ein Gerät gerade nicht, bietet der Dialog es trotzdem an (kein
+  `device_not_visible` mehr, wenn es zuletzt gesehen wurde)
+
 ## 0.3.0
 
 - Adapter-Erkennung über die Geräte der Bluetooth-Einträge: nur Einträge mit

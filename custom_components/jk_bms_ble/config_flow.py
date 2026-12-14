@@ -22,8 +22,13 @@ from homeassistant.components.bluetooth import (
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, format_mac
+from homeassistant.helpers.device_registry import (
+    async_entries_for_config_entry as get_devices_for_config_entry_id,
+)
+from homeassistant.helpers.device_registry import (
+    async_get as async_get_device_registry,
+)
 from homeassistant.helpers.selector import (
     SelectOptionDict,
     SelectSelector,
@@ -40,6 +45,7 @@ from .const import (
     CONF_PASSWORD,
     DOMAIN,
     HANDSHAKE_TIMEOUT,
+    MANUFACTURER,
     MANUFACTURER_KEYS,
     PASSWORD_CHECK_TIMEOUT,
 )
@@ -50,6 +56,8 @@ from .transport import ProbeTransport
 _LOGGER = logging.getLogger(__name__)
 
 ADAPTER_SOURCE_SUFFIX = "_adapter"
+# Service of the notification characteristic of a JK BMS.
+JK_SERVICE_UUID = "0000ffe0-0000-1000-8000-00805f9b34fb"
 DOMAIN_BLUETOOTH = "bluetooth"
 
 
@@ -265,17 +273,49 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         configured = {
             str(entry.unique_id).lower() for entry in self._async_current_entries()
         }
-        devices: dict[str, BluetoothServiceInfoBleak] = {}
-        for info in async_discovered_service_info(self.hass, connectable=True):
-            devices[format_mac(info.address)] = info
+        connectable: dict[str, BluetoothServiceInfoBleak] = {
+            format_mac(info.address): info
+            for info in async_discovered_service_info(self.hass, connectable=True)
+        }
+        devices: dict[str, BluetoothServiceInfoBleak] = dict(connectable)
         for info in async_discovered_service_info(self.hass, connectable=False):
             devices.setdefault(format_mac(info.address), info)
+        # Devices of other integrations that carry a BMS name or show the
+        # vendor service in their advertisements (Batmon and similar).
+        selectable = self._bms_addresses(configured) | {
+            address
+            for address, info in devices.items()
+            if looks_like_jk_bms(info.name)
+            or JK_SERVICE_UUID in (info.service_uuids or ())
+        }
         self._discovered = {
             address: info
             for address, info in devices.items()
-            if address not in configured
+            if (address in connectable or address in selectable)
+            and address not in configured
         }
         return bool(self._discovered)
+
+    def _bms_addresses(self, configured: set[str]) -> set[str]:
+        """Return the addresses of JK BMS devices of other integrations."""
+        found: set[str] = set()
+        registry = async_get_device_registry(self.hass)
+        devices = (
+            device
+            for entry in self._async_current_entries()
+            for device in get_devices_for_config_entry_id(registry, entry.entry_id)
+        )
+        for device in devices:
+            if MANUFACTURER.lower() not in (device.manufacturer or "").lower() and (
+                not looks_like_jk_bms(device.model)
+            ):
+                continue
+            for domain, value in device.connections:
+                if domain == CONNECTION_BLUETOOTH:
+                    address = format_mac(value)
+                    if address not in configured:
+                        found.add(address)
+        return found
 
     def _local_adapter_sources(self) -> set[str]:
         """Return the scanner sources of the bluetooth adapters of this host.
@@ -284,7 +324,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         proxy is never mistaken for an adapter.
         """
         sources: set[str] = set()
-        registry = dr.async_get(self.hass)
+        registry = async_get_device_registry(self.hass)
         for entry in self._async_current_entries():
             if entry.domain != DOMAIN_BLUETOOTH:
                 continue
