@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Iterable
 from typing import Any
 
@@ -16,7 +17,6 @@ from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
     async_current_scanners,
     async_discovered_service_info,
-    async_scanner_by_source,
     async_scanner_devices_by_address,
 )
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
@@ -299,7 +299,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             return []
         sources: list[str] = []
         for found in _async_scanner_devices(self.hass, address):
-            source = found.scanner.source
+            source = str(found.scanner.source)
             if source not in sources:
                 sources.append(source)
         info = self._discovered.get(address)
@@ -354,8 +354,14 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         if self._address is None:
             self._probe_error = "cannot_connect"
             return None
-        ble_device = _async_ble_device(self.hass, self._address, self._adapter)
+        # Any advertising path is good enough: blocking a setup only because the
+        # chosen adapter has no fresh advertisement helps nobody.
+        ble_device = _async_ble_device(self.hass, self._address, None)
         if ble_device is None:
+            _LOGGER.debug(
+                "%s is not advertised by any scanner right now",
+                self._address,
+            )
             self._probe_error = "device_not_visible"
             return None
         transport = ProbeTransport(self._password or None)
@@ -425,16 +431,20 @@ def _select(pairs: list[tuple[str, str]], selected: str | None) -> SelectSelecto
 
 
 def _is_local(source: str) -> bool:
-    """Return True for a local adapter source ("hci0" is "hci0_adapter")."""
+    """Return True for a local adapter source.
+
+    The first adapter is bound to the MAC of the radio
+    (``a8:a0:92:de:cd:66_adapter``), further ones are named ``hci1_adapter``.
+    """
+    if re.fullmatch(r"hci\d+", source):
+        return True
     return source.endswith(ADAPTER_SOURCE_SUFFIX)
 
 
 def _adapter_label(hass: Any, source: str) -> str:
     """Label a scanner source as local adapter or proxy."""
     if _is_local(source):
-        scanner = async_scanner_by_source(hass, source)
-        name = getattr(scanner, "name", None) or "Bluetooth-Adapter"
-        return f"{name} ({source})"
+        return "Bluetooth (hci0)"
     return f"Bluetooth-Proxy ({source})"
 
 

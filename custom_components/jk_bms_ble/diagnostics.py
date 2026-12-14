@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import UTC, datetime
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -23,7 +24,14 @@ async def async_get_config_entry_diagnostics(
         "name": coordinator.device_name,
         "mode": "persistent" if coordinator.persistent else "interval",
         "connected": transport.connected,
+        "available": coordinator.available,
         "data_available": coordinator.data_available,
+        "offline_after": coordinator.offline_after,
+        "last_data_at": (
+            datetime.fromtimestamp(coordinator.last_data_at, tz=UTC).isoformat()
+            if coordinator.last_data_at
+            else None
+        ),
         "last_error": coordinator.last_error,
         "frames": transport.frames,
         "checksum_errors": transport.checksum_errors,

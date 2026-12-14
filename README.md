@@ -56,6 +56,16 @@ verweigert Schreibzugriffe, wenn das eingetragene Passwort nicht zum BMS passt.
 Umstellen: Einstellungen → Geräte & Dienste → JK BMS (BLE) → **Konfigurieren**.
 Dort ist auch das Passwort änderbar.
 
+### Verfügbarkeit
+
+Akku-BMS sind nicht immer online. Mit **ohne Daten als nicht verfügbar
+markieren** (Standard an) und **Offline nach** (Standard 5 min) gehen alle
+Entitäten des Geräts auf `unavailable`, sobald so lange keine Daten kamen –
+statt dauerhaft alte Werte zu zeigen. Kommt wieder ein Frame, sind die Werte
+sofort zurück. Im Intervall-Modus gilt mindestens das Doppelte des
+Abfrageintervalls plus 45 s, damit Schlafphasen nicht flackern. Ohne die Option
+behalten die Entitäten ihre letzten Werte.
+
 Der Verbindungsaufbau ist selbstheilend: bleibt der Datenstrom aus (typisch bei
 JK-Firmware nach einigen Stunden), fordert die Integration neue Frames an und
 baut nach 90 s ohne Daten die Verbindung neu auf.

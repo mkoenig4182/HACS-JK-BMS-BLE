@@ -11,6 +11,8 @@ CONF_PASSWORD: Final = "password"
 CONF_ADAPTER: Final = "adapter"
 CONF_INTERVAL: Final = "interval"
 CONF_ADDRESS: Final = "address"
+CONF_MARK_OFFLINE: Final = "mark_offline"
+CONF_OFFLINE_AFTER: Final = "offline_after"
 
 MODE_PERSISTENT: Final = "persistent"
 MODE_INTERVAL: Final = "interval"
@@ -19,6 +21,12 @@ DEFAULT_MODE: Final = MODE_PERSISTENT
 DEFAULT_INTERVAL: Final = 60
 MIN_INTERVAL: Final = 10
 MAX_INTERVAL: Final = 3600
+
+# Availability: mark the entities unavailable without data.
+DEFAULT_MARK_OFFLINE: Final = True
+DEFAULT_OFFLINE_AFTER: Final = 5
+MIN_OFFLINE_AFTER: Final = 1
+MAX_OFFLINE_AFTER: Final = 120
 
 # Connection handling.
 CONNECT_TIMEOUT: Final = 20.0

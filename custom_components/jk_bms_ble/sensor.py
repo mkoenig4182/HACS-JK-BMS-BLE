@@ -355,11 +355,6 @@ class JkBmsSensor(JkBmsEntity, SensorEntity):
             return None
         return self.entity_description.value_fn(self.coordinator.data)
 
-    @property
-    def available(self) -> bool:
-        """Return True while the BMS delivers data."""
-        return self.coordinator.data_available
-
 
 class JkBmsSettingsSensor(JkBmsEntity, SensorEntity):
     """A value read from the settings or the device info frame."""

@@ -26,8 +26,8 @@ class JkBmsEntity(CoordinatorEntity[JkBmsCoordinator]):
 
     @property
     def available(self) -> bool:
-        """Return True while the BMS delivers data."""
-        return self.coordinator.data_available
+        """Return True while the BMS delivers fresh data."""
+        return self.coordinator.available
 
     @property
     def device_info(self) -> DeviceInfo:

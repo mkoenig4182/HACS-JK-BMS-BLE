@@ -8,6 +8,7 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry, OptionsFlow
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -21,12 +22,18 @@ from homeassistant.helpers.selector import (
 
 from .const import (
     CONF_INTERVAL,
+    CONF_MARK_OFFLINE,
     CONF_MODE,
+    CONF_OFFLINE_AFTER,
     CONF_PASSWORD,
     DEFAULT_INTERVAL,
+    DEFAULT_MARK_OFFLINE,
     DEFAULT_MODE,
+    DEFAULT_OFFLINE_AFTER,
     MAX_INTERVAL,
+    MAX_OFFLINE_AFTER,
     MIN_INTERVAL,
+    MIN_OFFLINE_AFTER,
     MODE_INTERVAL,
     MODE_PERSISTENT,
 )
@@ -92,6 +99,22 @@ class JkBmsOptionsFlow(OptionsFlow):
                             max=MAX_INTERVAL,
                             step=5,
                             unit_of_measurement="s",
+                            mode=NumberSelectorMode.BOX,
+                        )
+                    ),
+                    vol.Required(
+                        CONF_MARK_OFFLINE,
+                        default=options.get(CONF_MARK_OFFLINE, DEFAULT_MARK_OFFLINE),
+                    ): BooleanSelector(),
+                    vol.Required(
+                        CONF_OFFLINE_AFTER,
+                        default=options.get(CONF_OFFLINE_AFTER, DEFAULT_OFFLINE_AFTER),
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=MIN_OFFLINE_AFTER,
+                            max=MAX_OFFLINE_AFTER,
+                            step=1,
+                            unit_of_measurement="min",
                             mode=NumberSelectorMode.BOX,
                         )
                     ),

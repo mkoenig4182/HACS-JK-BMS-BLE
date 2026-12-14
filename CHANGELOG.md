@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.6
+
+- Neue Optionen: **ohne Daten als nicht verfügbar markieren** (Standard an) und
+  **Offline nach** in Minuten (Standard 5). Kommen keine Daten, gehen alle
+  Entitäten auf `unavailable`, statt ewig die letzten Werte zu zeigen; nach dem
+  ersten neuen Frame sind sie sofort wieder da. Im Intervall-Modus gilt
+  mindestens das Doppelte des Abfrageintervalls plus 45 s
+- Einrichtung prüft das Gerät über jeden Scanner: löst kein Adapter aus, wird
+  kein Weg zu einem anderen Scanner mehr abgelehnt (`device_not_visible`)
+- Lokaler Adapter heißt im Auswahlfeld `Bluetooth (hci0)` – auch wenn Home
+  Assistant ihn unter seiner MAC (`a8:a0:92:de:cd:66_adapter`) listet –,
+  ESPHome-Geräte weiterhin `Bluetooth-Proxy (<source>)`
+- Diagnose enthält `available`, `offline_after` und `last_data_at`
+
 ## 0.2.5
 
 - Kompatibilität mit Home Assistant ohne `probatio` (Fallback auf voluptuous),

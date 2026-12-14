@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable
 from datetime import timedelta
 
@@ -22,10 +23,14 @@ from .bt import async_ble_device
 from .const import (
     CONF_ADAPTER,
     CONF_INTERVAL,
+    CONF_MARK_OFFLINE,
     CONF_MODE,
+    CONF_OFFLINE_AFTER,
     CONF_PASSWORD,
     DEFAULT_INTERVAL,
+    DEFAULT_MARK_OFFLINE,
     DEFAULT_MODE,
+    DEFAULT_OFFLINE_AFTER,
     DOMAIN,
     HANDSHAKE_TIMEOUT,
     MAX_RETRY_DELAY,
@@ -84,7 +89,13 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         self.device_name = name
         self.settings: Settings | None = None
         self.device_info: DeviceInfo | None = None
-        self.data_available = False
+        self._mark_offline = bool(
+            entry.options.get(CONF_MARK_OFFLINE, DEFAULT_MARK_OFFLINE)
+        )
+        self._offline_after = self._offline_seconds(mode, interval)
+        self._available = False
+        self._offline_timer: asyncio.TimerHandle | None = None
+        self.last_data_at: float | None = None
         self.last_error: str | None = None
         self._password = normalize_password(entry.options.get(CONF_PASSWORD))
         self._transport = JkBmsTransport()
@@ -102,6 +113,33 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             {"address": address},
             BluetoothScanningMode.ACTIVE,
         )
+
+    @property
+    def available(self) -> bool:
+        """Return True while the BMS delivers fresh data."""
+        return self._available
+
+    @property
+    def data_available(self) -> bool:
+        """Return True while the BMS delivers fresh data."""
+        return self._available
+
+    @property
+    def offline_after(self) -> float:
+        """Return the seconds without data after which the BMS is offline."""
+        return self._offline_after
+
+    def _offline_seconds(self, mode: str, interval: int) -> float:
+        """Return the grace period; an interval mode needs at least two polls."""
+        minutes = int(
+            self.config_entry.options.get(CONF_OFFLINE_AFTER, DEFAULT_OFFLINE_AFTER)
+        )
+        if mode == MODE_INTERVAL:
+            return max(
+                minutes * 60,
+                interval * 2 + STALE_TIMEOUT_INTERVAL,
+            )
+        return minutes * 60
 
     @property
     def persistent(self) -> bool:
@@ -140,27 +178,61 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
                 await task
             except (TimeoutError, asyncio.CancelledError):
                 pass
+        if self._offline_timer is not None:
+            self._offline_timer.cancel()
+            self._offline_timer = None
+        self._available = False
         self._unregister_scan()
         await self._transport.async_disconnect()
 
     # -------------------------------------------------------------- frames ---
     @callback
     def _handle_cell_data(self, data: CellData) -> None:
-        self.data_available = True
-        self.last_error = None
-        self._last_frame_at = self.hass.loop.time()
+        self._note_frame()
         self.async_set_updated_data(data)
 
     @callback
+    def _note_frame(self) -> None:
+        """Mark the BMS as fresh and restart the offline timer."""
+        now = self.hass.loop.time()
+        self._last_frame_at = now
+        self.last_data_at = time.time()
+        self.last_error = None
+        if self._offline_timer is not None:
+            self._offline_timer.cancel()
+        if self._mark_offline:
+            self._offline_timer = self.hass.loop.call_later(
+                self._offline_after, self._async_mark_offline
+            )
+        if not self._available:
+            self._available = True
+            self.async_update_listeners()
+
+    @callback
+    def _async_mark_offline(self) -> None:
+        """Mark the BMS as unavailable after the grace period."""
+        self._offline_timer = None
+        if not self._available:
+            return
+        self._available = False
+        self.last_error = "no data"
+        _LOGGER.debug(
+            "%s: no data for %.0fs, marked as unavailable",
+            self.address,
+            self._offline_after,
+        )
+        self.async_update_listeners()
+
+    @callback
     def _handle_settings(self, settings: Settings) -> None:
-        self._last_frame_at = self.hass.loop.time()
+        self._note_frame()
         self.settings = settings
         for listener in list(self._switch_listeners):
             listener()
 
     @callback
     def _handle_device_info(self, info: DeviceInfo) -> None:
-        self._last_frame_at = self.hass.loop.time()
+        self._note_frame()
         if self.device_info == info:
             return
         self.device_info = info

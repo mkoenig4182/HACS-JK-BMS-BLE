@@ -77,11 +77,6 @@ class Found:
         self.ble_device = BLEDevice(format_mac(address), "JK_B2A8S20P", None)
 
 
-def _scanner_by_source(hass, source):
-    """Return a scanner for the sources used in the tests."""
-    return type("Scanner", (), {"source": source, "name": source})()
-
-
 def _scanners(hass, address: str, connectable: bool = True) -> list:
     """Return the scanners that see the device."""
     return [Found(LOCAL_SOURCE, address), Found(PROXY_SOURCE, address)]
@@ -119,10 +114,6 @@ def _probe_success(info: DeviceInfo | None = DEVICE_INFO) -> Iterator[FakeProbe]
         patch(
             "custom_components.jk_bms_ble.config_flow.ProbeTransport",
             return_value=transport,
-        ),
-        patch(
-            "custom_components.jk_bms_ble.config_flow.async_scanner_by_source",
-            side_effect=_scanner_by_source,
         ),
         patch(
             "custom_components.jk_bms_ble.config_flow.async_scanner_devices_by_address",
@@ -298,10 +289,6 @@ async def test_user_manual_setup(hass: HomeAssistant) -> None:
             side_effect=_scanners,
         ),
         patch(
-            "custom_components.jk_bms_ble.config_flow.async_scanner_by_source",
-            side_effect=_scanner_by_source,
-        ),
-        patch(
             "custom_components.jk_bms_ble.bt.async_ble_device_from_address",
             return_value=BLEDevice(format_mac(info.address), "JK_B2A8S20P", None),
         ),
@@ -357,10 +344,6 @@ async def test_adapter_options_and_labels(hass: HomeAssistant) -> None:
                 type("Scanner", (), {"source": PROXY_SOURCE, "name": "Proxy"})(),
             ],
         ),
-        patch(
-            "custom_components.jk_bms_ble.config_flow.async_scanner_by_source",
-            side_effect=_scanner_by_source,
-        ),
     ):
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -369,7 +352,8 @@ async def test_adapter_options_and_labels(hass: HomeAssistant) -> None:
     fields = _fields(result["data_schema"])
     options = fields[CONF_ADAPTER].config["options"]
     assert [option["value"] for option in options] == [LOCAL_SOURCE, PROXY_SOURCE]
-    assert "Bluetooth-Proxy" in options[1]["label"]
+    assert options[0]["label"] == "Bluetooth (hci0)"
+    assert options[1]["label"] == f"Bluetooth-Proxy ({PROXY_SOURCE})"
     assert fields[CONF_ADDRESS].config["options"][0]["label"].startswith("JK_B2A8S20P")
 
 

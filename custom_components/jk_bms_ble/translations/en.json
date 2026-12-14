@@ -37,11 +37,10 @@
     "step": {
       "init": {
         "title": "Connection",
-        "description": "**Permanent connection**: live data, but the JK app cannot connect while Home Assistant is connected.\n\n**Interval**: Home Assistant connects, reads one frame and disconnects. The JK app stays usable.\n\n**Settings password**: Only needed if the JK app asks for a password (factory setting 123456). It is sent to the BMS before write operations.",
+        "description": "The BMS is marked as unavailable when no data arrives within the given time.",
         "data": {
-          "mode": "Mode",
-          "interval": "Interval (interval mode only)",
-          "password": "Settings password (PIN)"
+          "mark_offline": "Mark as unavailable without data",
+          "offline_after": "Offline after"
         }
       }
     },

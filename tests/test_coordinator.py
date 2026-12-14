@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from custom_components.jk_bms_ble import protocol
+from custom_components.jk_bms_ble import config_flow, protocol
+from custom_components.jk_bms_ble.const import (
+    CONF_OFFLINE_AFTER,
+    MODE_INTERVAL,
+    MODE_PERSISTENT,
+)
+from custom_components.jk_bms_ble.coordinator import JkBmsCoordinator
 from custom_components.jk_bms_ble.protocol import (
     REG_BALANCER_SWITCH,
     REG_CHARGING_SWITCH,
@@ -55,3 +61,33 @@ def test_settings_password_from_frame() -> None:
     assert protocol.normalize_password("") is None
     assert protocol.normalize_password("abc") is None
     assert protocol.normalize_password(" 123456 ") == "123456"
+
+
+def test_offline_grace_period() -> None:
+    """Persistent links wait the configured time, interval mode two polls."""
+    coordinator = object.__new__(JkBmsCoordinator)
+    coordinator.config_entry = type("Entry", (), {"options": {}})()
+
+    assert coordinator._offline_seconds(MODE_PERSISTENT, 60) == 300
+    assert coordinator._offline_seconds(MODE_INTERVAL, 60) == 300
+    assert coordinator._offline_seconds(MODE_INTERVAL, 600) == 1245
+
+    coordinator.config_entry = type(
+        "Entry", (), {"options": {CONF_OFFLINE_AFTER: 30}}
+    )()
+    assert coordinator._offline_seconds(MODE_PERSISTENT, 60) == 1800
+
+
+def test_local_adapter_label() -> None:
+    """The local adapter is called Bluetooth (hci0), even with its MAC."""
+    assert config_flow._is_local("hci0")
+    assert config_flow._is_local("hci0_adapter")
+    assert config_flow._is_local("a8:a0:92:de:cd:66_adapter")
+    assert not config_flow._is_local("30:c9:22:ef:1e:e2")
+    assert config_flow._adapter_label(None, "hci0") == "Bluetooth (hci0)"
+    assert config_flow._adapter_label(None, "a8:a0:92:de:cd:66_adapter") == (
+        "Bluetooth (hci0)"
+    )
+    assert config_flow._adapter_label(None, "30:c9:22:ef:1e:e2") == (
+        "Bluetooth-Proxy (30:c9:22:ef:1e:e2)"
+    )

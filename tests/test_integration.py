@@ -22,8 +22,12 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.jk_bms_ble import protocol
 from custom_components.jk_bms_ble.const import (
     CONF_INTERVAL,
+    CONF_MARK_OFFLINE,
     CONF_MODE,
+    CONF_OFFLINE_AFTER,
     CONF_PASSWORD,
+    DEFAULT_MARK_OFFLINE,
+    DEFAULT_OFFLINE_AFTER,
     DOMAIN,
     MODE_INTERVAL,
 )
@@ -318,12 +322,64 @@ async def test_options_flow(hass: HomeAssistant, transport: FakeTransport) -> No
         result = await hass.config_entries.options.async_init(entry.entry_id)
         assert result["type"] is FlowResultType.FORM
         result = await hass.config_entries.options.async_configure(
-            result["flow_id"], {CONF_MODE: MODE_INTERVAL, CONF_INTERVAL: 120}
+            result["flow_id"],
+            {
+                CONF_MODE: MODE_INTERVAL,
+                CONF_INTERVAL: 120,
+                CONF_MARK_OFFLINE: True,
+                CONF_OFFLINE_AFTER: 15,
+                CONF_PASSWORD: "",
+            },
         )
         await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options[CONF_MODE] == MODE_INTERVAL
     assert entry.options[CONF_INTERVAL] == 120
+    assert entry.options[CONF_OFFLINE_AFTER] == 15
+
+
+async def test_entities_become_unavailable_without_data(
+    hass: HomeAssistant, transport: FakeTransport
+) -> None:
+    """Without fresh frames the entities are unavailable after the grace period."""
+    entry = await _setup(
+        hass,
+        transport,
+        {CONF_MARK_OFFLINE: True, CONF_OFFLINE_AFTER: 1},
+    )
+    coordinator = entry.runtime_data
+    assert coordinator.available is True
+    assert coordinator.offline_after == 60
+    entity_id = "sensor.battery_power"
+    assert _state(hass, entity_id) != "unavailable"
+
+    coordinator._async_mark_offline()
+    await hass.async_block_till_done()
+    assert coordinator.available is False
+    assert coordinator.last_error == "no data"
+    assert _state(hass, entity_id) == "unavailable"
+
+    # a new frame brings the values back
+    coordinator._handle_cell_data(coordinator.data)
+    await hass.async_block_till_done()
+    assert coordinator.available is True
+    assert _state(hass, entity_id) != "unavailable"
+
+
+async def test_without_mark_offline_entities_stay(
+    hass: HomeAssistant, transport: FakeTransport
+) -> None:
+    """The option off keeps the last values, also in the interval mode."""
+    entry = await _setup(
+        hass,
+        transport,
+        {CONF_MARK_OFFLINE: False, CONF_MODE: MODE_INTERVAL, CONF_INTERVAL: 60},
+    )
+    coordinator = entry.runtime_data
+    assert DEFAULT_MARK_OFFLINE is True
+    assert DEFAULT_OFFLINE_AFTER == 5
+    assert coordinator.available is True
+    assert coordinator.offline_after >= 120
 
 
 async def test_unload(hass: HomeAssistant, transport: FakeTransport) -> None:

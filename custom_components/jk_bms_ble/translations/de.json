@@ -38,11 +38,10 @@
     "step": {
       "init": {
         "title": "Verbindung",
-        "description": "**Dauerverbindung**: Live-Daten, aber die JK-App kann sich währenddessen nicht verbinden.\n\n**Intervall**: Home Assistant verbindet, liest einen Frame und trennt wieder. Die JK-App bleibt nutzbar.\n\n**Einstellungs-Passwort**: Nur nötig, wenn die JK-App nach einem Passwort fragt (Werkseinstellung 123456). Es wird vor Schreibzugriffen an das BMS gesendet.",
+        "description": "Das BMS gilt als nicht verfügbar, wenn innerhalb der Zeit keine Daten ankommen.",
         "data": {
-          "mode": "Modus",
-          "interval": "Intervall (nur im Intervall-Modus)",
-          "password": "Einstellungs-Passwort (PIN)"
+          "mark_offline": "Ohne Daten als nicht verfügbar markieren",
+          "offline_after": "Offline nach"
         }
       }
     },
