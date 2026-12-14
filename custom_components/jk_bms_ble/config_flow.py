@@ -197,7 +197,16 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         try:
             schema = self._build_schema(self._address, self._password)
         except NothingDiscoveredError:
-            return self.async_abort(reason="no_devices_found")
+            # keep the dialog: the step then offers a free text field
+            schema = probatio.Schema(
+                {
+                    probatio.Required(CONF_ADDRESS): TextSelector(),
+                    probatio.Optional(CONF_PASSWORD): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
+                }
+            )
+            _LOGGER.debug("No bluetooth device found, manual address needed")
         return self.async_show_form(
             step_id=step_id,
             data_schema=schema,

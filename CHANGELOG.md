@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2
+
+- Einrichtung zeigt immer ein Formular: ohne sichtbares Gerät gibt es ein
+  Adressfeld statt eines Abbruchs (die fehlerhafte Ausnahme ohne Argument
+  führte zu einem hängenden Flow)
+- Nur Bluetooth-Geräte und BMS-Geräte aus anderen Integrationen werden
+  angeboten, kein fremdes Advertisement mehr (z. B. der Fernseher)
+
 ## 0.3.1
 
 - Geräteliste zeigt nur noch Bluetooth-Geräte und BMS-Geräte (aus anderen

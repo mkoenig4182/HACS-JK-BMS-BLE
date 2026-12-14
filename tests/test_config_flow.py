@@ -264,7 +264,7 @@ async def test_bluetooth_discovery_duplicate(hass: HomeAssistant) -> None:
 
 
 async def test_user_without_devices(hass: HomeAssistant) -> None:
-    """Without visible devices the flow aborts."""
+    """Without visible devices the dialog asks for the address by hand."""
     with patch(
         "custom_components.jk_bms_ble.config_flow.async_discovered_service_info",
         return_value=[],
@@ -272,8 +272,8 @@ async def test_user_without_devices(hass: HomeAssistant) -> None:
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "no_devices_found"
+    assert result["type"] is FlowResultType.FORM
+    assert _field_names(result["data_schema"]) == [CONF_ADDRESS, CONF_PASSWORD]
 
 
 async def test_user_manual_setup(hass: HomeAssistant) -> None:
