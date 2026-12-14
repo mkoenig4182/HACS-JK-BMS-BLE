@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.9
+
+- Rettungsnetz für den Einrichtungsdialog: nach einem Fehlversuch (oder nach
+  drei Versuchen) wird das Gerät als Textfeld abgefragt statt als Liste. Damit
+  funktioniert die Einrichtung auch, wenn das Frontend eine Liste nicht
+  vollständig anzeigt
+- Geräteliste mit kurzen Namen (`411122C1369 (c8:47:80:2a:3b:51)`)
+
 ## 0.3.8
 
 - Geräte der Bluetooth-Integration werden ohne veraltete Registry-Aufrufe

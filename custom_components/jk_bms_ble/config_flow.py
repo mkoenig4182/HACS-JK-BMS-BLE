@@ -123,6 +123,8 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._probe_error: str | None = None
         self._password_wrong = False
         self._discovered: dict[str, BluetoothServiceInfoBleak] = {}
+        self._attempts = 0
+        self._free_address = False
 
     # -------------------------------------------------------------- discovery ---
     async def async_step_bluetooth(
@@ -191,6 +193,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         """Pick the device and the adapter that is used for the connection."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            self._attempts += 1
             address = format_mac(str(user_input.get(CONF_ADDRESS) or "").strip())
             password = str(user_input.get(CONF_PASSWORD) or "").strip()
             adapter = str(user_input.get(CONF_ADAPTER) or "")
@@ -218,6 +221,9 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
                 if self._device_info is not None:
                     return self._async_create_entry()
                 errors["base"] = self._probe_error or "cannot_connect"
+                # The address from the device list could not be used; let the
+                # user type it, the list may hold a malformed entry.
+                self._free_address = True
         self._async_collect_devices()
         if self._password_wrong:
             errors = errors or {}
@@ -285,15 +291,15 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         schema: dict[Any, Any] = {}
         if not devices and not selected:
             raise NothingDiscoveredError
-        if devices:
+        if self._free_address or self._attempts >= 3:
+            schema[probatio.Required(CONF_ADDRESS, default=selected or "")] = (
+                TextSelector()
+            )
+        elif not devices:
+            schema[probatio.Required(CONF_ADDRESS)] = TextSelector()
+        else:
             schema[probatio.Required(CONF_ADDRESS)] = _select(
-                [
-                    (
-                        format_mac(info.address),
-                        f"{info.name or info.address} ({format_mac(info.address)})",
-                    )
-                    for info in devices
-                ],
+                _device_options(devices),
                 selected,
             )
         self._adapter_options = self._async_adapter_options(selected)
@@ -595,6 +601,25 @@ def _async_scanner_devices(hass: Any, address: str | None) -> Iterable[Any]:
     if not address:
         return ()
     return async_scanner_devices_by_address(hass, address, connectable=True)
+
+
+def _device_options(devices: list[BluetoothServiceInfoBleak]) -> list[tuple[str, str]]:
+    """Return address/label pairs; labels stay short for the new frontend."""
+    options: list[tuple[str, str]] = []
+    for info in devices:
+        address = format_mac(info.address)
+        name = (info.name or "").strip()
+        if not name or _is_mac(name.replace("-", ":")):
+            name = address
+        elif name != address:
+            name = f"{name} ({address})"
+        options.append((address, name))
+    return options
+
+
+def _is_mac(value: str | None) -> bool:
+    """Return True for a (upper case) bluetooth address with colons."""
+    return bool(value) and bool(_MAC.fullmatch(value))
 
 
 def _async_ble_device(hass: Any, address: str, adapter: str | None) -> Any:

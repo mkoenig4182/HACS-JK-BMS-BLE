@@ -539,6 +539,45 @@ async def test_local_adapter_is_labelled_alongside_a_proxy(
     ]
 
 
+async def test_address_becomes_free_text_after_failure(hass: HomeAssistant) -> None:
+    """A device list that cannot be used is replaced by a text field."""
+    info = build_service_info()
+    with (
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_discovered_service_info",
+            side_effect=lambda hass, connectable=True: [info] if connectable else [],
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_scanner_devices_by_address",
+            side_effect=_scanners,
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_current_scanners",
+            return_value=[type("Scanner", (), {"source": LOCAL_SOURCE})()],
+        ),
+        patch(
+            "custom_components.jk_bms_ble.bt.async_ble_device_from_address",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.jk_bms_ble.config_flow.async_get_device_registry",
+            return_value=FakeRegistry(LOCAL_SOURCE),
+        ),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        assert result["type"] is FlowResultType.FORM
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {CONF_ADDRESS: format_mac(info.address), CONF_PASSWORD: ""},
+        )
+    assert result["errors"] == {"base": "device_not_visible"}
+    # the text field keeps the address for the next attempt
+    field = _fields(result["data_schema"])[CONF_ADDRESS]
+    assert "select" not in getattr(field, "config", {})
+
+
 async def test_user_probe_fails(hass: HomeAssistant) -> None:
     """A device that is not reachable is reported as an error."""
     info = build_service_info()
