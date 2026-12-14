@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.5
+
+- Fehlerbehebung: der Verbindungsaufbau nach einem abgelehnten Versuch wurde
+  nicht wiederholt, weil die Wartezeit bereits auf 5 Minuten stand
+
 ## 0.4.4
 
 - Diagnose: Verbindungsaufbau des BMS wird als Warnung protokolliert

@@ -106,6 +106,7 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         self._switch_listeners: list[Callable[[], None]] = []
         self._info_listeners: list[Callable[[], None]] = []
         self._last_frame_at = 0.0
+        self._connect_failures = 0
         self._unregister_scan: Callable[[], None] = async_register_address_callback(
             hass,
             callback(lambda service_info, change: None),
@@ -280,7 +281,13 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
                     await self._transport.async_connect(ble_device, self.device_name)
                 except Exception as err:  # any error ends the attempt
                     self.last_error = f"{type(err).__name__}: {err}"
-                    _LOGGER.warning("%s: connect failed: %s", self.address, err)
+                    _LOGGER.warning(
+                        "%s: connect attempt %d failed: %r",
+                        self.address,
+                        self._connect_failures + 1,
+                        err,
+                    )
+                    self._connect_failures += 1
                 else:
                     delay = RETRY_DELAY
                     _LOGGER.warning("%s: connected", self.address)
