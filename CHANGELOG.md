@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2
+
+- Einrichtung an **deinem** System verifiziert: die Geräteliste enthält nur die
+  JK-BMS-Geräte (`411122C1369`, `411122C1853`), kein Fremdgerät mehr
+- Debug-Ausgabe der angebotenen Geräte entfernt
+
 ## 0.4.0
 
 - Einrichtung zeigt **nur** JK-BMS-Geräte (Name `JK_*` oder JK-Dienst), keine
