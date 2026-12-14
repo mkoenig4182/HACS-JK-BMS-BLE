@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.6
+
+- **Umbenennen korrigiert:** die Basis eines Entity-Namens kommt jetzt aus dem
+  gespeicherten englischen Namen (`strings.json`) statt aus der Entity-ID. Bei
+  einem Gerät mit eigenem Namen (Präfix ohne Seriennummer) wurden sonst keine
+  Entities gefunden und die IDs blieben auf der alten Bezeichnung
+
 ## 0.6.5
 
 - **Name bei der Einrichtung:** neue Konfigurationen (auch über Discovery)

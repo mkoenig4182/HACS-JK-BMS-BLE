@@ -159,19 +159,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # that when the user set it up once. They are renamed to the current
         # name now (or removed when they are empty duplicates).
         async_rename_entities(hass, entry.entry_id, entry.title)
-        _async_rename_old_device_entities(hass, entry)
         hass.config_entries.async_update_entry(entry, version=MIGRATION_VERSION)
     return True
-
-
-@callback
-def _async_rename_old_device_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Rename entities that do not carry the current device name."""
-    for device in _async_own_devices(hass, entry):
-        name = device.name_by_user or device.name
-        if name:
-            async_rename_entities(hass, entry.entry_id, name)
-            return
 
 
 async def _async_update_listener(

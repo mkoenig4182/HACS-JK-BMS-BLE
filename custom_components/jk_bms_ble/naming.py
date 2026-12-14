@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
 from .const import CONF_NAME, DOMAIN
+from .entity import OBJECT_ID_BASES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -22,6 +23,18 @@ def safe_name(name: str | None) -> str:
     if not name:
         return ""
     return er.slugify(name.strip(), separator="_").strip("_")
+
+
+def _entity_base(item: er.RegistryEntry, bases: dict[str, str]) -> str:
+    """Return the language independent base name of an entity.
+
+    The registry stores the original name in the language of the install
+    ("Spannung") and keeps no base id that a reload could restore, so the
+    stored English name of the entity is preferred (as everywhere else).
+    """
+    if item.translation_key and (base := bases.get(item.translation_key)):
+        return safe_name(base)
+    return safe_name(item.object_id_base or item.original_name)
 
 
 @callback
@@ -37,8 +50,9 @@ def async_rename_entities(hass: HomeAssistant, entry_id: str, name: str) -> None
     if not slug:
         return
     registry = er.async_get(hass)
+    bases = OBJECT_ID_BASES
     for item in er.async_entries_for_config_entry(registry, entry_id):
-        base = safe_name(item.object_id_base or item.original_name)
+        base = _entity_base(item, bases)
         if not base:
             continue
         target = f"{item.domain}.{slug}_{base}"
