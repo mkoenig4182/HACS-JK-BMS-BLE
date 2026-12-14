@@ -13,6 +13,7 @@ from homeassistant.components.bluetooth import (
     BluetoothScanningMode,
     async_ble_device_from_address,
     async_register_callback,
+    async_scanner_devices_by_address,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -20,8 +21,10 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import (
+    CONF_ADAPTER,
     CONF_INTERVAL,
     CONF_MODE,
+    CONF_PASSWORD,
     DEFAULT_INTERVAL,
     DEFAULT_MODE,
     DOMAIN,
@@ -42,6 +45,7 @@ from .protocol import (
     CellData,
     DeviceInfo,
     Settings,
+    normalize_password,
 )
 from .transport import JkBmsTransport
 
@@ -77,11 +81,13 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             always_update=False,
         )
         self.address = address
+        self.adapter = entry.data.get(CONF_ADAPTER)
         self.device_name = name
         self.settings: Settings | None = None
         self.device_info: DeviceInfo | None = None
         self.data_available = False
         self.last_error: str | None = None
+        self._password = normalize_password(entry.options.get(CONF_PASSWORD))
         self._transport = JkBmsTransport()
         self._transport.on_cell_data = self._handle_cell_data
         self._transport.on_settings = self._handle_settings
@@ -108,14 +114,17 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         """Return the BLE transport (used by diagnostics)."""
         return self._transport
 
+    @property
+    def password(self) -> str | None:
+        """Return the configured settings password."""
+        return self._password
+
     # --------------------------------------------------------------- start ---
     async def async_start(self) -> None:
         """Start the background link and wait briefly for the first data."""
         self._stop.clear()
         self._link_task = self.config_entry.async_create_background_task(
-            self.hass,
-            self._async_link_loop(),
-            f"{DOMAIN} link",
+            self.hass, self._async_link_loop(), f"{DOMAIN} link"
         )
         deadline = self.hass.loop.time() + HANDSHAKE_TIMEOUT
         while not self.data_available and self.hass.loop.time() < deadline:
@@ -145,12 +154,14 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
 
     @callback
     def _handle_settings(self, settings: Settings) -> None:
+        self._last_frame_at = self.hass.loop.time()
         self.settings = settings
         for listener in list(self._switch_listeners):
             listener()
 
     @callback
     def _handle_device_info(self, info: DeviceInfo) -> None:
+        self._last_frame_at = self.hass.loop.time()
         if self.device_info == info:
             return
         self.device_info = info
@@ -159,8 +170,7 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
 
     @callback
     def async_add_switch_listener(
-        self,
-        listener: Callable[[], None],
+        self, listener: Callable[[], None]
     ) -> Callable[[], None]:
         """Register a listener for new settings frames."""
         self._switch_listeners.append(listener)
@@ -174,8 +184,7 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
 
     @callback
     def async_add_info_listener(
-        self,
-        listener: Callable[[], None],
+        self, listener: Callable[[], None]
     ) -> Callable[[], None]:
         """Register a listener for new device info frames."""
         self._info_listeners.append(listener)
@@ -192,18 +201,14 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         """Connect, recover from errors and reconnect after a lost link."""
         delay = RETRY_DELAY
         while not self._stop.is_set():
-            ble_device: BLEDevice | None = async_ble_device_from_address(
-                self.hass,
-                self.address,
-                connectable=True,
-            )
+            ble_device: BLEDevice | None = self._async_ble_device()
             if ble_device is None:
                 self.last_error = "device not found"
                 _LOGGER.debug("%s: not in reach", self.address)
             else:
                 try:
                     await self._transport.async_connect(ble_device, self.device_name)
-                except Exception as err:
+                except Exception as err:  # any error ends the attempt
                     self.last_error = f"{type(err).__name__}: {err}"
                     _LOGGER.debug("%s: connect failed: %s", self.address, err)
                 else:
@@ -217,6 +222,17 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             await self._async_sleep(delay)
             delay = min(delay * 2, MAX_RETRY_DELAY)
 
+    @callback
+    def _async_ble_device(self) -> BLEDevice | None:
+        """Return the BMS via the configured adapter, or via any scanner."""
+        if self.adapter:
+            for found in async_scanner_devices_by_address(
+                self.hass, self.address, connectable=True
+            ):
+                if found.scanner.source == self.adapter:
+                    return found.ble_device
+        return async_ble_device_from_address(self.hass, self.address, connectable=True)
+
     async def _async_sleep(self, delay: float) -> None:
         """Sleep, but wake up early on shutdown."""
         try:
@@ -225,12 +241,11 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             pass
 
     async def _async_serve_connection(self) -> None:
-        """Keep the stream alive until the link drops."""
+        """Keep the stream alive and reconnect when it stops."""
         timeout = (
             STALE_TIMEOUT_PERSISTENT if self._persistent else STALE_TIMEOUT_INTERVAL
         )
         self._last_frame_at = self.hass.loop.time()
-        refreshed = False
         while not self._stop.is_set() and self._transport.connected:
             await asyncio.sleep(1)
             if not self._transport.connected:
@@ -239,9 +254,11 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             if idle > timeout:
                 _LOGGER.debug("%s: no data for %.0fs, reconnecting", self.address, idle)
                 return
-            if idle > timeout / 3 and not refreshed:
-                refreshed = True
+            if idle > timeout / 3:
+                # A request that is acknowledged restarts the stream.
                 await self._async_send(CMD_CELL_INFO)
+            if self.settings is None:
+                await self._async_send(CMD_DEVICE_INFO)
 
     async def _async_send(self, register: int, value: int = 0, length: int = 0) -> None:
         """Send one command frame, ignoring link errors."""
@@ -274,12 +291,18 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             raise HomeAssistantError(f"Unknown register 0x{register:02X}")
         if not self._transport.connected:
             raise HomeAssistantError(
-                f"{self.device_name or self.address}: not connected",
+                f"{self.device_name or self.address}: not connected"
             )
-        if self.switch_state(register) is enabled:
+        current = self.switch_state(register)
+        if current is not None and current is enabled:
             return
-        await self._async_send(register, 1 if enabled else 0, 4)
-        # The settings frame is only sent on request.
+        await self._check_password()
+        self.settings = None
+        if not await self._transport.async_send_with_ack(
+            register, 1 if enabled else 0, 4
+        ):
+            raise HomeAssistantError("The BMS did not acknowledge the change")
+        # The settings frame confirms the state, it is sent on request.
         await self._async_send(CMD_CELL_INFO)
         deadline = self.hass.loop.time() + WRITE_CONFIRM_TIMEOUT
         while self.hass.loop.time() < deadline:
@@ -289,6 +312,21 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
                 return
             await asyncio.sleep(0.2)
         raise HomeAssistantError("The BMS did not confirm the change")
+
+    async def _check_password(self) -> None:
+        """Refuse a write when the configured password does not match the BMS.
+
+        The BMS has no password check of its own; the password is stored in the
+        device info frame and only protects against accidental changes.
+        """
+        info = self.device_info
+        if info is None:
+            return
+        stored = info.settings_password
+        if stored and self._password and stored != self._password:
+            raise HomeAssistantError(
+                "The settings password does not match the password stored in the BMS"
+            )
 
     async def async_refresh_details(self) -> None:
         """Request device info and settings, used by diagnostics."""

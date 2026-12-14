@@ -4,42 +4,55 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Iterable
 from typing import Any
 
-import voluptuous as vol
+import probatio
 from bleak.exc import BleakError
 from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
     async_ble_device_from_address,
     async_discovered_service_info,
+    async_scanner_by_source,
+    async_scanner_devices_by_address,
 )
 from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import callback
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.selector import (
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 
-from .const import DOMAIN, HANDSHAKE_TIMEOUT
+from .const import (
+    CONF_ADAPTER,
+    CONF_PASSWORD,
+    DOMAIN,
+    HANDSHAKE_TIMEOUT,
+    MANUFACTURER_KEYS,
+)
 from .options_flow import JkBmsOptionsFlow
 from .protocol import DeviceInfo
 from .transport import ProbeTransport
 
 _LOGGER = logging.getLogger(__name__)
 
-# Names advertised by JK BMS units: "JK_B2A8S20P", "JK-B2A8S20P", ...
-NAME_PREFIXES = ("jk_", "jk-")
+ADAPTER_SOURCE_SUFFIX = "_adapter"
+
+
+class NothingDiscoveredError(Exception):
+    """No bluetooth device could be selected."""
 
 
 def looks_like_jk_bms(name: str | None) -> bool:
     """Return True if an advertised name belongs to a JK BMS."""
-    if not name:
-        return False
-    lowered = name.lower()
-    return lowered.startswith(NAME_PREFIXES) and len(lowered) >= 6
+    return bool(name) and name.upper().startswith(MANUFACTURER_KEYS)
 
 
 class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -50,20 +63,23 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         """Initialize the flow."""
         self._address: str | None = None
+        self._adapter: str | None = None
+        self._password: str = ""
         self._advertised_name: str | None = None
         self._device_info: DeviceInfo | None = None
         self._probe_error: str | None = None
+        self._discovered: dict[str, BluetoothServiceInfoBleak] = {}
 
     # -------------------------------------------------------------- discovery ---
     async def async_step_bluetooth(
-        self,
-        discovery_info: BluetoothServiceInfoBleak,
+        self, discovery_info: BluetoothServiceInfoBleak
     ) -> ConfigFlowResult:
         """Handle a device found by the bluetooth integration."""
         address = format_mac(discovery_info.address)
         await self.async_set_unique_id(address)
         self._abort_if_unique_id_configured(updates={CONF_ADDRESS: address})
         self._address = address
+        self._adapter = discovery_info.source
         self._advertised_name = discovery_info.name
         self.context["title_placeholders"] = {
             "name": discovery_info.name or address,
@@ -73,90 +89,135 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         return await self.async_step_bluetooth_confirm()
 
     async def async_step_bluetooth_confirm(
-        self,
-        user_input: dict[str, Any] | None = None,
+        self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Confirm the discovered device."""
+        """Confirm the discovered device, the adapter and the password."""
         assert self._address is not None
+        errors: dict[str, str] = {}
         if user_input is not None:
-            if self._device_info is None:
-                self._device_info = await self._async_probe()
-            if self._device_info is None:
-                return self.async_show_form(
-                    step_id="bluetooth_confirm",
-                    description_placeholders=self._placeholders(),
-                    errors={"base": self._probe_error or "cannot_connect"},
-                )
-            return self.async_create_entry(
-                title=self._title(),
-                data={CONF_ADDRESS: self._address},
-            )
+            password = str(user_input.get(CONF_PASSWORD) or "").strip()
+            adapter = str(user_input.get(CONF_ADAPTER) or self._adapter or "")
+            if password and not password.isdigit():
+                errors["base"] = "invalid_password"
+            else:
+                if password != self._password or adapter != self._adapter:
+                    self._password = password
+                    self._adapter = adapter or None
+                    self._device_info = None
+                if self._device_info is None:
+                    self._device_info = await self._async_probe()
+                if self._device_info is None:
+                    errors["base"] = self._probe_error or "cannot_connect"
+                else:
+                    return self._async_create_entry()
         return self.async_show_form(
             step_id="bluetooth_confirm",
             description_placeholders=self._placeholders(),
-            errors={"base": self._probe_error} if self._probe_error else {},
+            data_schema=self._form_schema(self._address, self._password),
+            errors=errors or ({"base": self._probe_error} if self._probe_error else {}),
         )
 
     # ----------------------------------------------------------------- manual ---
     async def async_step_user(
-        self,
-        user_input: dict[str, Any] | None = None,
+        self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Pick a device from the bluetooth device list."""
+        """Pick the device and the adapter that is used for the connection."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            address = format_mac(user_input[CONF_ADDRESS])
+            address = format_mac(str(user_input.get(CONF_ADDRESS) or "").strip())
+            password = str(user_input.get(CONF_PASSWORD) or "").strip()
+            adapter = str(user_input.get(CONF_ADAPTER) or "")
             await self.async_set_unique_id(address)
             self._abort_if_unique_id_configured()
             self._address = address
-            self._device_info = await self._async_probe()
-            if self._device_info is None:
-                errors["base"] = self._probe_error or "cannot_connect"
+            if adapter:
+                self._adapter = adapter
+            if password and not password.isdigit():
+                errors["base"] = "invalid_password"
             else:
-                return self.async_create_entry(
-                    title=self._title(),
-                    data={CONF_ADDRESS: address},
-                )
-
-        configured = {entry.unique_id for entry in self._async_current_entries()}
-        devices = [
-            info
-            for info in async_discovered_service_info(self.hass, connectable=True)
-            if format_mac(info.address) not in configured
-        ]
-        if not devices:
+                self._password = password
+                self._device_info = await self._async_probe()
+                if self._device_info is not None:
+                    return self._async_create_entry()
+                errors["base"] = self._probe_error or "cannot_connect"
+        if not self._async_collect_devices():
             return self.async_abort(reason="no_devices_found")
-        devices.sort(
-            key=lambda info: (
-                not looks_like_jk_bms(info.name),
-                (info.name or "").lower(),
-                info.address,
-            ),
-        )
-        options = [
-            SelectOptionDict(
-                value=info.address,
-                label=f"{info.name or info.address} ({format_mac(info.address)})",
-            )
-            for info in devices
-        ]
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_ADDRESS): SelectSelector(
-                        SelectSelectorConfig(
-                            options=options,
-                            mode=SelectSelectorMode.DROPDOWN,
-                            sort=False,
-                        ),
-                    ),
-                },
-            ),
+            data_schema=self._form_schema(self._address, self._password),
             errors=errors,
         )
 
-    # ------------------------------------------------------------------- util ---
+    # ------------------------------------------------------------------- form ---
+    def _form_schema(self, selected: str | None, password: str) -> probatio.Schema:
+        """Build the form with device, adapter and password."""
+        self._async_collect_devices()
+        devices = sorted(
+            self._discovered.values(),
+            key=lambda info: (
+                not looks_like_jk_bms(info.name),
+                (info.name or "").lower(),
+            ),
+        )
+        schema: dict[Any, Any] = {}
+        if devices:
+            schema[probatio.Required(CONF_ADDRESS)] = _select(
+                [
+                    (
+                        format_mac(info.address),
+                        f"{info.name or info.address} ({format_mac(info.address)})",
+                    )
+                    for info in devices
+                ],
+                selected,
+            )
+        adapters = self._async_adapter_options(selected)
+        if adapters:
+            schema[probatio.Optional(CONF_ADAPTER)] = _select(adapters, self._adapter)
+        if password:
+            schema[probatio.Optional(CONF_PASSWORD, default=password)] = TextSelector(
+                TextSelectorConfig(type=TextSelectorType.PASSWORD)
+            )
+        else:
+            schema[probatio.Optional(CONF_PASSWORD)] = TextSelector(
+                TextSelectorConfig(type=TextSelectorType.PASSWORD)
+            )
+        return probatio.Schema(schema)
+
+    def _async_collect_devices(self) -> bool:
+        """Collect connectable devices that are not configured yet."""
+        configured = {str(entry.unique_id) for entry in self._async_current_entries()}
+        for info in async_discovered_service_info(self.hass, connectable=True):
+            if info.address in configured or info.address in self._discovered:
+                continue
+            self._discovered[info.address] = info
+        return bool(self._discovered)
+
+    def _async_adapter_options(self, address: str | None) -> list[tuple[str, str]]:
+        """Return every scanner (adapter or proxy) that sees the device."""
+        options: dict[str, str] = {}
+        for found in _async_scanner_devices(self.hass, address):
+            options[found.scanner.source] = _adapter_label(
+                self.hass, found.scanner.source
+            )
+        for info in self._discovered.values():
+            options.setdefault(info.source, _adapter_label(self.hass, info.source))
+        if self._adapter and self._adapter not in options:
+            options[self._adapter] = _adapter_label(self.hass, self._adapter)
+        return sorted(options.items(), key=lambda item: not _is_local(item[0]))
+
+    def _async_create_entry(self) -> ConfigFlowResult:
+        """Create the entry with address and adapter, password as option."""
+        assert self._address is not None
+        data = {CONF_ADDRESS: self._address}
+        if self._adapter:
+            data[CONF_ADAPTER] = self._adapter
+        return self.async_create_entry(
+            title=self._title(),
+            data=data,
+            options={CONF_PASSWORD: self._password} if self._password else {},
+        )
+
     def _title(self) -> str:
         info = self._device_info
         if info is not None and info.name:
@@ -182,15 +243,11 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         if self._address is None:
             self._probe_error = "cannot_connect"
             return None
-        ble_device = async_ble_device_from_address(
-            self.hass,
-            self._address,
-            connectable=True,
-        )
+        ble_device = _async_ble_device(self.hass, self._address, self._adapter)
         if ble_device is None:
             self._probe_error = "device_not_found"
             return None
-        transport = ProbeTransport()
+        transport = ProbeTransport(self._password or None)
         try:
             await asyncio.wait_for(
                 transport.async_probe(self.hass, ble_device, self._advertised_name),
@@ -206,6 +263,56 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         return transport.device_info
 
     @staticmethod
+    @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> JkBmsOptionsFlow:
         """Return the options flow."""
         return JkBmsOptionsFlow(config_entry)
+
+
+def _select(pairs: list[tuple[str, str]], selected: str | None) -> SelectSelector:
+    """Return a dropdown selector, the frontend preselects the first option."""
+    ordered = list(pairs)
+    if selected:
+        for index, (value, _label) in enumerate(ordered):
+            if value == selected:
+                ordered.insert(0, ordered.pop(index))
+                break
+    return SelectSelector(
+        SelectSelectorConfig(
+            options=[
+                SelectOptionDict(value=value, label=label) for value, label in ordered
+            ],
+            mode=SelectSelectorMode.DROPDOWN,
+            sort=False,
+        )
+    )
+
+
+def _is_local(source: str) -> bool:
+    """Return True for a local adapter source."""
+    return source.endswith(ADAPTER_SOURCE_SUFFIX)
+
+
+def _adapter_label(hass: Any, source: str) -> str:
+    """Label a scanner source as local adapter or proxy."""
+    if _is_local(source):
+        scanner = async_scanner_by_source(hass, source)
+        name = getattr(scanner, "name", None) or "local adapter"
+        return f"{source} - {name}"
+    return f"{source} - Bluetooth proxy"
+
+
+def _async_scanner_devices(hass: Any, address: str | None) -> Iterable[Any]:
+    """Return the scanner results of an address."""
+    if not address:
+        return ()
+    return async_scanner_devices_by_address(hass, address, connectable=True)
+
+
+def _async_ble_device(hass: Any, address: str, adapter: str | None) -> Any:
+    """Return the BLEDevice of the address, preferably via the chosen adapter."""
+    for found in _async_scanner_devices(hass, address):
+        if adapter and found.scanner.source != adapter:
+            continue
+        return found.ble_device
+    return async_ble_device_from_address(hass, address, connectable=True)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from custom_components.jk_bms_ble import protocol
 from custom_components.jk_bms_ble.protocol import (
     REG_BALANCER_SWITCH,
     REG_CHARGING_SWITCH,
@@ -26,11 +27,11 @@ def test_charging_and_discharging_flags() -> None:
 
 def test_fault_names() -> None:
     """Alarm bits are translated into readable names."""
-    data = CellData(errors=(4, 5, 31))
+    data = CellData(errors=(4, 5, 6))
     assert data.faults == (
         "cell_overvoltage",
-        "cell_undervoltage",
-        "coproc_communication",
+        "battery_overvoltage",
+        "charge_overcurrent",
     )
     assert CellData().faults == ()
 
@@ -38,3 +39,19 @@ def test_fault_names() -> None:
 def test_switch_registers() -> None:
     """The three switch registers are unique."""
     assert len({REG_CHARGING_SWITCH, REG_DISCHARGING_SWITCH, REG_BALANCER_SWITCH}) == 3
+
+
+def test_settings_password_from_frame() -> None:
+    """The device info frame carries the settings password (app side only)."""
+    frame = bytearray(300)
+    frame[0:4] = protocol.FRAME_HEADER
+    frame[4] = protocol.FRAME_DEVICE_INFO
+    frame[118:134] = b"05032006".ljust(16, b"\x00")
+    frame[299] = protocol.checksum(frame[:299])
+    info = protocol.decode_device_info(bytes(frame))
+    assert info.settings_password == "05032006"
+    assert "05032006" not in repr(info)
+    assert protocol.decode_settings_password(bytes(frame)) == "05032006"
+    assert protocol.normalize_password("") is None
+    assert protocol.normalize_password("abc") is None
+    assert protocol.normalize_password(" 123456 ") == "123456"

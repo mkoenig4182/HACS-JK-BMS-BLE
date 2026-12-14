@@ -32,6 +32,10 @@ COMMAND_LEN: Final = 20
 
 CMD_CELL_INFO: Final = 0x96
 CMD_DEVICE_INFO: Final = 0x97
+# Settings/MOS writes are only accepted after the settings password was sent
+# with register 0xA0 (field reports; not every firmware asks for it).
+REG_SETTINGS_PASSWORD: Final = 0xA0
+ACK_READY: Final = 0xC8
 
 # Holding registers for the switches (JK02_32S layout).
 REG_CHARGING_SWITCH: Final = 0x1D
@@ -42,8 +46,6 @@ MAX_CELLS: Final = 32
 KEEPALIVE: Final = b"AT\r\n"
 # The BMS reports -2000 for a temperature sensor that is not connected.
 TEMPERATURE_NOT_CONNECTED: Final = -200.0
-# Reported values above this threshold mean "discharging" for the power field.
-_POWER_UNSIGNED_LIMIT: Final = 1 << 31
 
 
 def checksum(data: bytes | bytearray) -> int:
@@ -164,6 +166,9 @@ class CellData:
     discharging_mosfet: bool = True
     errors: tuple[int, ...] = ()
     balancer_status: int = 0
+    heater: bool = False
+    charge_status: int = 0
+    cell_type: int = 0
     frame_counter: int = 0
     raw: bytes = field(default=b"", repr=False)
 
@@ -199,13 +204,9 @@ def decode_cell_data(frame: bytes) -> CellData:
         _u16(frame, 80 + index * 2) / 1000.0 for index in range(len(voltages))
     ]
     current = _i32(frame, 158) / 1000.0
-    raw_power = _u32(frame, 154)
-    power = raw_power / 1000.0
-    # Some firmwares send the power unsigned while discharging.
-    if current < 0:
-        power = -power
-    elif power > _POWER_UNSIGNED_LIMIT:
-        power = -(power - _POWER_UNSIGNED_LIMIT * 2)
+    # The status frame carries the power unsigned, the sign comes from the current.
+    raw_power = _u32(frame, 154) / 1000.0
+    power = -raw_power if current < 0 else raw_power
     return CellData(
         cell_voltages=tuple(round(value, 3) for value in voltages),
         cell_resistances=tuple(round(value, 4) for value in resistances),
@@ -231,6 +232,9 @@ def decode_cell_data(frame: bytes) -> CellData:
         total_runtime=_u32(frame, 194),
         charging_mosfet=bool(frame[198]),
         discharging_mosfet=bool(frame[199]),
+        heater=bool(frame[215]),
+        charge_status=frame[280],
+        cell_type=frame[275],
         errors=_decode_errors(frame),
         frame_counter=frame[5],
     )
@@ -243,30 +247,35 @@ def _decode_errors(frame: bytes) -> tuple[int, ...]:
 
 
 ALARM_BITS: Final[dict[int, str]] = {
-    0: "charging_overcurrent",
-    1: "discharging_overcurrent",
-    2: "charge_short_circuit",
-    3: "discharge_short_circuit",
+    0: "wire_resistance",
+    1: "mosfet_overtemperature",
+    2: "cell_count_mismatch",
+    3: "current_sensor",
     4: "cell_overvoltage",
-    5: "cell_undervoltage",
-    6: "battery_overvoltage",
-    7: "battery_undervoltage",
+    5: "battery_overvoltage",
+    6: "charge_overcurrent",
+    7: "charge_short_circuit",
     8: "charge_overtemperature",
-    9: "discharge_overtemperature",
-    10: "charge_undertemperature",
-    11: "discharge_undertemperature",
-    12: "mosfet_overtemperature",
-    13: "cell_voltage_difference",
-    16: "charge_overcurrent_2",
-    17: "discharge_overcurrent_2",
-    18: "charge_short_circuit_2",
-    19: "discharge_short_circuit_2",
-    25: "system_reset",
-    27: "wire_resistance",
-    28: "charge_mosfet_failure",
-    29: "discharge_mosfet_failure",
-    30: "cell_count_mismatch",
-    31: "coproc_communication",
+    9: "charge_undertemperature",
+    10: "comm_error",
+    11: "cell_undervoltage",
+    12: "battery_undervoltage",
+    13: "discharge_overcurrent",
+    14: "discharge_short_circuit",
+    15: "discharge_overtemperature",
+    16: "charge_mosfet_failure",
+    17: "discharge_mosfet_failure",
+    18: "gps_disconnected",
+    19: "change_password",
+    20: "discharge_on_failed",
+    21: "battery_overtemperature",
+    22: "temperature_sensor",
+    23: "limiter",
+    24: "short_circuit_release",
+    25: "discharge_overcurrent_2",
+    26: "discharge_overcurrent_3",
+    27: "discharge_undertemperature",
+    28: "gps_locked",
 }
 
 
@@ -301,7 +310,7 @@ def decode_settings(frame: bytes) -> Settings:
     )
 
 
-@dataclass(slots=True, frozen=True)
+@dataclass(slots=True, frozen=True, repr=False)
 class DeviceInfo:
     """Identification strings (frame type 0x03).
 
@@ -315,6 +324,7 @@ class DeviceInfo:
     name: str = ""
     manufacturing_date: str = ""
     serial_number: str = ""
+    settings_password: str = field(default="", repr=False)
 
     @property
     def supports_jk02_32s(self) -> bool:
@@ -331,12 +341,54 @@ def decode_device_info(frame: bytes) -> DeviceInfo:
         name=_text(frame, 46, 62),
         manufacturing_date=_text(frame, 78, 86),
         serial_number=_text(frame, 86, 102),
+        settings_password=_text(frame, 118, 134),
     )
+
+
+def decode_settings_password(frame: bytes) -> str | None:
+    """Return the settings password from a device info frame.
+
+    The password is verified by the app only, the frame carries it in clear
+    text; the BMS never asks for it.
+    """
+    if len(frame) < 134 or frame_type(frame) != FRAME_DEVICE_INFO:
+        return None
+    return _text(frame, 118, 134) or None
+
+
+def normalize_password(password: str | None) -> str | None:
+    """Return a password that consists of digits only, else None."""
+    if not password:
+        return None
+    digits = "".join(char for char in password if char.isdigit())
+    return digits or None
 
 
 def frame_type(frame: bytes) -> int:
     """Return the frame type byte."""
     return frame[4]
+
+
+def find_acknowledgements(data: bytes | bytearray) -> tuple[tuple[int, int], ...]:
+    """Return (status code, status) pairs of BMS acknowledgements in ``data``.
+
+    The BMS answers every command with a 20 byte frame (register 0xC8) that
+    carries a status in byte 6. The unicast frames share notifications with
+    other bytes, so the whole notification has to be searched.
+    """
+    found: list[tuple[int, int]] = []
+    start = 0
+    while (index := bytes(data).find(COMMAND_HEADER, start)) >= 0:
+        frame = data[index : index + COMMAND_LEN]
+        if (
+            len(frame) == COMMAND_LEN
+            and frame[4] == ACK_READY
+            and frame[5] == 1
+            and checksum(frame[:19]) == frame[19]
+        ):
+            found.append((frame[6], frame[7]))
+        start = index + 1
+    return tuple(found)
 
 
 def is_valid_frame(frame: bytes) -> bool:

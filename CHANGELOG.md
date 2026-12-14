@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0
+
+- **Bluetooth-Adapter im Einrichtungsdialog wählbar** (lokaler Adapter oder
+  ESPHome-Proxy); der Adapter wird am Eintrag gespeichert und für alle
+  Verbindungen verwendet
+- **Einstellungs-Passwort**: wird eingegeben, beim Verbinden mit dem im BMS
+  gespeicherten Passwort abgeglichen (Werkseinstellung `12345678`), niemals
+  ans BMS gesendet und nie in Logs oder Diagnosen angezeigt. Weicht es ab,
+  verweigert die Integration Schreibzugriffe
+- Decoder nach der offiziellen JK02-Tabelle korrigiert: Strom/Leistung
+  (Entladen = negativem Strom), Alarm-Bits, Heizer, Ladestatus, Zelltyp
+- Befehle werden bestätigt (ACK-Frame `0xC8`) und bei Bedarf einmal wiederholt
+- Datenstrom-Watchdog: neue Frames anfordern, nach 90 s ohne Daten neu verbinden
+- Brand-Assets unter `custom_components/jk_bms_ble/brand/` für HACS
+- Schalter behalten den gelernten Zustand, solange noch kein Settings-Frame da ist
+
 ## 0.1.4
 
 - Brand-Assets (`icon.png`, `icon.svg`) in `custom_components/jk_bms_ble` und `brand/`

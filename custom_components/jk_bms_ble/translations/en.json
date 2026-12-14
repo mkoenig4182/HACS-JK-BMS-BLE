@@ -3,39 +3,49 @@
     "step": {
       "user": {
         "title": "JK BMS (BLE)",
-        "description": "Select the BMS to set up. While Home Assistant is connected, the JK app cannot connect.",
+        "description": "Select the BMS and the Bluetooth adapter (or proxy) that connects to it. If the JK app asks for a password, enter the settings password.\n\nWhile Home Assistant is connected, the JK app cannot connect.",
         "data": {
-          "address": "Device"
+          "address": "Device",
+          "adapter": "Bluetooth adapter",
+          "password": "Settings password (optional, PIN)"
         }
       },
       "bluetooth_confirm": {
         "title": "JK BMS discovered",
-        "description": "Set up **{name}** ({address})?\n\nModel: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerial: {serial_number}"
+        "description": "Set up **{name}** ({address})?\n\nModel: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerial: {serial_number}",
+        "data": {
+          "adapter": "Bluetooth adapter",
+          "password": "Settings password (optional, PIN)"
+        }
       }
     },
     "abort": {
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
       "no_devices_found": "No BLE devices found. Make sure the BMS is in range and the JK app is disconnected.",
-      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
-      "not_a_jk_bms": "The device did not answer with a JK BMS identification frame."
+      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]"
     },
     "error": {
       "cannot_connect": "Could not connect to the BMS. Close the JK app and make sure the device is in range.",
       "device_not_found": "The BMS is currently not visible over Bluetooth.",
       "timeout": "The BMS did not answer. Close the JK app and try again.",
-      "not_a_jk_bms": "The device did not answer with a JK BMS identification frame."
+      "not_a_jk_bms": "The device did not answer with a JK BMS identification frame.",
+      "invalid_password": "The password must contain digits only."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Connection",
-        "description": "**Permanent connection**: live data, but the JK app cannot connect while Home Assistant is connected.\n\n**Interval**: Home Assistant connects, reads one frame and disconnects. The JK app stays usable.",
+        "description": "**Permanent connection**: live data, but the JK app cannot connect while Home Assistant is connected.\n\n**Interval**: Home Assistant connects, reads one frame and disconnects. The JK app stays usable.\n\n**Settings password**: Only needed if the JK app asks for a password (factory setting 123456). It is sent to the BMS before write operations.",
         "data": {
           "mode": "Mode",
-          "interval": "Interval (interval mode only)"
+          "interval": "Interval (interval mode only)",
+          "password": "Settings password (PIN)"
         }
       }
+    },
+    "error": {
+      "invalid_password": "The password must contain digits only."
     }
   },
   "entity": {

@@ -27,23 +27,38 @@ und Home Assistant neu starten.
 
 ## Einrichtung
 
-- **Automatisch:** Das BMS wird im Bluetooth-Scan erkannt. Der Bestätigungsdialog
-  zeigt Modell, Hardware, Firmware und Seriennummer (aus dem BMS gelesen).
-- **Manuell:** Falls das BMS umbenannt wurde und der Name nicht mit `JK_`/`JK-`
-  beginnt, über *Integration hinzufügen → JK BMS (BLE)* das Gerät aus der Liste
-  wählen. Der manuelle Schritt prüft die Verbindung und liest die Identifikation.
+- **Automatisch:** Das BMS wird im Bluetooth-Scan erkannt. Im Dialog werden
+  **Bluetooth-Adapter** (lokaler Adapter oder ESPHome-Proxy) und das
+  **Einstellungs-Passwort** gewählt.
+- **Manuell:** Falls das BMS umbenannt wurde, über *Integration hinzufügen →
+  JK BMS (BLE)* Gerät, Adapter und Passwort auswählen.
 
-Voraussetzung: ein Bluetooth-Adapter (oder ESPHome-Bluetooth-Proxy) in
-Reichweite des BMS. Die JK-App muss während der Einrichtung getrennt sein.
+Der Adapter wird mit dem Eintrag gespeichert – alle Verbindungen laufen danach
+über genau diesen Adapter/Proxy.
+
+### Einstellungs-Passwort
+
+Die JK-App fragt beim Verbinden nach einem Passwort (`Verify Pwd.`). Ab Werk ist
+das `12345678`, an eigenen Geräten oft ein eigenes (z. B. `05032006`).
+
+Das Passwort wird vom BMS **im Klartext im Geräteinfo-Frame** übertragen und
+von der App nur lokal geprüft – das BMS selbst verlangt es nicht. Die Integration
+liest es beim Verbinden aus, zeigt es **nie** in Logs oder Diagnosen an und
+verweigert Schreibzugriffe, wenn das eingetragene Passwort nicht zum BMS passt.
 
 ## Betriebsmodi (Optionen)
 
 | Modus | Verhalten |
 | --- | --- |
 | **Dauerverbindung** (Standard) | BMS bleibt verbunden, Werte im Sekundentakt, JK-App währenddessen blockiert. |
-| **Intervall** | Home Assistant verbindet, liest einen Frame und trennt wieder (Standard 60 s, 10–3600 s einstellbar). Die JK-App bleibt nutzbar. |
+| **Intervall** | Home Assistant verbindet, liest einige Frames und trennt wieder (Standard 60 s, 10–3600 s einstellbar). Die JK-App bleibt nutzbar. |
 
 Umstellen: Einstellungen → Geräte & Dienste → JK BMS (BLE) → **Konfigurieren**.
+Dort ist auch das Passwort änderbar.
+
+Der Verbindungsaufbau ist selbstheilend: bleibt der Datenstrom aus (typisch bei
+JK-Firmware nach einigen Stunden), fordert die Integration neue Frames an und
+baut nach 90 s ohne Daten die Verbindung neu auf.
 
 ## Entitäten
 
@@ -55,9 +70,9 @@ Balancer-Status, aktive Alarme, Zellwiderstände (standardmäßig deaktiviert).
 
 **Binärsensoren:** Laden, Entladen, Balancing, Lade-MOSFET, Entlade-MOSFET, Alarm.
 
-**Schalter:** Lade-MOSFET, Entlade-MOSFET, Balancer. Jede Änderung wird vom BMS
-bestätigt (Settings-Frame) – schlägt die Bestätigung fehl, meldet Home Assistant
-einen Fehler statt einen falschen Zustand anzuzeigen.
+**Schalter:** Lade-MOSFET, Entlade-MOSFET, Balancer. Jede Änderung muss vom BMS
+bestätigt werden (ACK + Settings-Frame) – sonst meldet Home Assistant einen
+Fehler statt einen falschen Zustand anzuzeigen.
 
 > Schalter greifen **real** in das BMS ein. Abschalten des Lade-MOSFET trennt
 > die Ladung, Abschalten des Entlade-MOSFET den Lastausgang.
@@ -83,8 +98,7 @@ einen Fehler statt einen falschen Zustand anzuzeigen.
 - Befehle: 20 Byte ab `AA 55 90 EB`; Antworten: 300 Byte ab `55 AA EB 90`
 - Frametypen: `0x01` Einstellungen, `0x02` Messwerte, `0x03` Geräteinfo
 - Checksumme: 8-Bit-Summe aller Bytes außer dem letzten
-- Die Geräteinfo enthält die Bluetooth-Passwörter im Klartext – sie werden bewusst
-  nicht dekodiert und nie geloggt.
+- Jeder Befehl wird vom BMS mit einem 20-Byte-Frame (Register `0xC8`) bestätigt
 
 ## Lizenz
 

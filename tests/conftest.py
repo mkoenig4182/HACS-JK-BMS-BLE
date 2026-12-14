@@ -17,6 +17,7 @@ def auto_enable_sockets(socket_enabled):
     """Allow sockets: the bluetooth setup talks to the D-Bus socket."""
     yield
 
+
 FRAMES = pathlib.Path(__file__).parent / "frames"
 
 

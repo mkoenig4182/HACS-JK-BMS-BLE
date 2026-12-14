@@ -14,11 +14,15 @@ from homeassistant.helpers.selector import (
     SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
 )
 
 from .const import (
     CONF_INTERVAL,
     CONF_MODE,
+    CONF_PASSWORD,
     DEFAULT_INTERVAL,
     DEFAULT_MODE,
     MAX_INTERVAL,
@@ -29,7 +33,7 @@ from .const import (
 
 
 class JkBmsOptionsFlow(OptionsFlow):
-    """Configure the connection mode."""
+    """Configure the connection mode, the interval and the settings password."""
 
     def __init__(self, config_entry: ConfigEntry) -> None:
         """Initialize the options flow."""
@@ -40,11 +44,19 @@ class JkBmsOptionsFlow(OptionsFlow):
         user_input: dict[str, Any] | None = None,
     ) -> FlowResult:
         """Show and store the options."""
+        errors: dict[str, str] = {}
+        password = self._entry.options.get(CONF_PASSWORD, "")
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            raw = str(user_input.get(CONF_PASSWORD) or "").strip()
+            if raw and not raw.isdigit():
+                errors[CONF_PASSWORD] = "invalid_password"
+            else:
+                return self.async_create_entry(title="", data=user_input)
+            password = raw
         options = self._entry.options
         return self.async_show_form(
             step_id="init",
+            errors=errors,
             data_schema=vol.Schema(
                 {
                     vol.Required(
@@ -69,7 +81,7 @@ class JkBmsOptionsFlow(OptionsFlow):
                             ],
                             mode="list",
                             translation_key=CONF_MODE,
-                        ),
+                        )
                     ),
                     vol.Required(
                         CONF_INTERVAL,
@@ -81,8 +93,11 @@ class JkBmsOptionsFlow(OptionsFlow):
                             step=5,
                             unit_of_measurement="s",
                             mode=NumberSelectorMode.BOX,
-                        ),
+                        )
                     ),
-                },
+                    vol.Optional(CONF_PASSWORD, default=password): TextSelector(
+                        TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                    ),
+                }
             ),
         )

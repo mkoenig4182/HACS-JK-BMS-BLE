@@ -7,6 +7,8 @@ from typing import Final
 DOMAIN: Final = "jk_bms_ble"
 
 CONF_MODE: Final = "mode"
+CONF_PASSWORD: Final = "password"
+CONF_ADAPTER: Final = "adapter"
 CONF_INTERVAL: Final = "interval"
 CONF_ADDRESS: Final = "address"
 
@@ -28,5 +30,9 @@ RETRY_DELAY: Final = 15.0
 MAX_RETRY_DELAY: Final = 300.0
 # A write is confirmed by the next settings frame.
 WRITE_CONFIRM_TIMEOUT: Final = 20.0
+# Without an acknowledgement of the first command the BMS/app pair is stuck.
+GREETING_TIMEOUT: Final = 5.0
 
 MANUFACTURER: Final = "JK BMS (Jikong)"
+# Advertised names of JK BMS units start with these prefixes ("JK_B2A8S20P").
+MANUFACTURER_KEYS: Final = ("JK_", "JK-")

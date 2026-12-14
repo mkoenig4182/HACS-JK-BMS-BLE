@@ -85,7 +85,13 @@ class JkBmsSwitch(JkBmsEntity, SwitchEntity):
     @property
     def is_on(self) -> bool | None:
         """Return the last state reported by the BMS."""
-        return self.coordinator.switch_state(self.entity_description.register)
+        if (
+            state := self.coordinator.switch_state(self.entity_description.register)
+        ) is None:
+            # The settings frame has not arrived yet (interval mode): keep the
+            # state Home Assistant learned so the service can be called.
+            return super().is_on
+        return state
 
     async def async_turn_on(self, **kwargs: object) -> None:
         """Enable the register."""

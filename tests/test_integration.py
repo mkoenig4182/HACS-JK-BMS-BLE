@@ -7,6 +7,7 @@ is replaced by a fake.
 from __future__ import annotations
 
 import asyncio
+import pathlib
 from unittest.mock import patch
 
 import pytest
@@ -14,6 +15,7 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
@@ -21,12 +23,14 @@ from custom_components.jk_bms_ble import protocol
 from custom_components.jk_bms_ble.const import (
     CONF_INTERVAL,
     CONF_MODE,
+    CONF_PASSWORD,
     DOMAIN,
     MODE_INTERVAL,
 )
 from custom_components.jk_bms_ble.transport import JkBmsTransport
 
 ADDRESS = "c8:47:80:2a:3b:51"
+TEST_PASSWORD = "123456"
 
 
 class FakeTransport(JkBmsTransport):
@@ -39,6 +43,7 @@ class FakeTransport(JkBmsTransport):
         self._settings = settings
         self._info = info
         self.writes: list[tuple[int, int, int]] = []
+        self.reject_writes = False
         self._is_connected = False
 
     @property
@@ -56,9 +61,24 @@ class FakeTransport(JkBmsTransport):
         """Simulate a disconnect."""
         self._is_connected = False
 
+    async def async_send_with_ack(
+        self, register: int, value: int = 0, length: int = 0, ack_timeout: float = 5.0
+    ) -> bool:
+        """Record the write and simulate the acknowledgement."""
+        if self.reject_writes and register in (
+            protocol.REG_CHARGING_SWITCH,
+            protocol.REG_DISCHARGING_SWITCH,
+            protocol.REG_BALANCER_SWITCH,
+        ):
+            self.writes.append((register, value, length))
+            return False
+        await self.async_send(register, value, length)
+        return True
+
     async def async_send(self, register: int, value: int = 0, length: int = 0) -> None:
-        """Record writes and answer switch writes with a settings frame."""
+        """Record writes, acknowledge them and answer switch writes."""
         self.writes.append((register, value, length))
+        self._handle_notification(None, _ack_frame())
         if register in (
             protocol.REG_CHARGING_SWITCH,
             protocol.REG_DISCHARGING_SWITCH,
@@ -77,6 +97,17 @@ class FakeTransport(JkBmsTransport):
             self._handle_notification(None, self._settings)
 
 
+def _ack_frame(status: int = 0x01) -> bytes:
+    """Build a command acknowledgement (register 0xC8, status in byte 6)."""
+    frame = bytearray(protocol.COMMAND_LEN)
+    frame[0:4] = protocol.COMMAND_HEADER
+    frame[4] = protocol.ACK_READY
+    frame[5] = 0x01
+    frame[6] = status
+    frame[19] = protocol.checksum(frame[:19])
+    return bytes(frame)
+
+
 def _device_info_frame(cell_data: bytes) -> bytes:
     frame = bytearray(cell_data)
     frame[4] = protocol.FRAME_DEVICE_INFO
@@ -89,6 +120,8 @@ def _device_info_frame(cell_data: bytes) -> bytes:
         (86, 102, "SN0001"),
     ):
         frame[offset:end] = text.encode().ljust(end - offset, b"\x00")
+    # The settings password of the BMS (frame offsets 118..134).
+    frame[118:134] = TEST_PASSWORD.encode().ljust(16, b"\x00")
     frame[298] = 0
     frame[299] = protocol.checksum(frame[:299])
     return bytes(frame)
@@ -102,7 +135,11 @@ def transport(cell_data_frame: bytes, settings_frame: bytes) -> FakeTransport:
     )
 
 
-async def _setup(hass: HomeAssistant, transport: FakeTransport, options=None):
+async def _setup(
+    hass: HomeAssistant,
+    transport: FakeTransport,
+    options: dict | None = None,
+):
     entry = config_entries.ConfigEntry(
         version=1,
         minor_version=1,
@@ -196,8 +233,9 @@ async def test_states(hass: HomeAssistant, transport: FakeTransport) -> None:
 async def test_switch_writes_register(
     hass: HomeAssistant, transport: FakeTransport
 ) -> None:
-    """Turning a switch writes the register and confirms through the settings frame."""
-    await _setup(hass, transport)
+    """A switch writes the register and reads the new state back."""
+    await _setup(hass, transport, {CONF_PASSWORD: TEST_PASSWORD})
+
     registry = er.async_get(hass)
     entry_id = hass.config_entries.async_entries(DOMAIN)[0].entry_id
     entities = {
@@ -213,6 +251,61 @@ async def test_switch_writes_register(
         "switch", "turn_on", {"entity_id": entities["balancer"]}, blocking=True
     )
     assert _state(hass, entities["balancer"]) == "on"
+
+
+async def test_switch_with_wrong_password(
+    hass: HomeAssistant, transport: FakeTransport
+) -> None:
+    """A password that does not match the one in the BMS blocks the write."""
+    await _setup(hass, transport, {CONF_PASSWORD: "999999"})
+    with pytest.raises(HomeAssistantError):
+        await transport_coordinator(hass).async_write_switch(
+            protocol.REG_BALANCER_SWITCH, enabled=False
+        )
+    assert not [
+        write for write in transport.writes if write[0] == protocol.REG_BALANCER_SWITCH
+    ]
+
+
+async def test_rejected_write(hass: HomeAssistant) -> None:
+    """A refused write raises an error and sends no blind retry."""
+
+    class RejectingTransport(FakeTransport):
+        rejected_once = False
+
+        async def async_send(self, register, value=0, length=0):
+            self.writes.append((register, value, length))
+            rejected = register in (
+                protocol.REG_CHARGING_SWITCH,
+                protocol.REG_DISCHARGING_SWITCH,
+                protocol.REG_BALANCER_SWITCH,
+            )
+            if register == protocol.REG_SETTINGS_PASSWORD:
+                rejected = self.rejected_once
+                self.rejected_once = True
+            self._handle_notification(None, _ack_frame(0x02 if rejected else 0x01))
+
+    transport = FakeTransport(*transport_frames())
+    transport.reject_writes = True
+    await _setup(hass, transport)
+    with pytest.raises(HomeAssistantError):
+        await transport_coordinator(hass).async_write_switch(
+            protocol.REG_BALANCER_SWITCH, enabled=False
+        )
+    assert (protocol.REG_BALANCER_SWITCH, 0, 4) in transport.writes
+
+
+def transport_coordinator(hass: HomeAssistant):
+    """Return the coordinator of the test entry."""
+    return hass.config_entries.async_entries(DOMAIN)[0].runtime_data
+
+
+def transport_frames() -> tuple[bytes, bytes, bytes]:
+    """Return the captured frames used by the fake transport."""
+    frames = pathlib.Path(__file__).parent / "frames"
+    cell_data = bytes.fromhex((frames / "cell_data.hex").read_text().strip())
+    settings = bytes.fromhex((frames / "settings.hex").read_text().strip())
+    return cell_data, settings, _device_info_frame(cell_data)
 
 
 async def test_options_flow(hass: HomeAssistant, transport: FakeTransport) -> None:

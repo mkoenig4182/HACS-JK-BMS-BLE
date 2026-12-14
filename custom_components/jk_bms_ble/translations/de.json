@@ -3,14 +3,20 @@
     "step": {
       "user": {
         "title": "JK BMS (BLE)",
-        "description": "Wähle das BMS aus. Solange Home Assistant verbunden ist, kann die JK-App nicht verbinden.",
+        "description": "Wähle das BMS und den Bluetooth-Adapter (oder Proxy), der die Verbindung aufbaut. Fragt die JK-App nach einem Passwort, hier das Einstellungs-Passwort eintragen.\n\nSolange Home Assistant verbunden ist, kann die JK-App nicht verbinden.",
         "data": {
-          "address": "Gerät"
+          "address": "Gerät",
+          "adapter": "Bluetooth-Adapter",
+          "password": "Einstellungs-Passwort (optional, PIN)"
         }
       },
       "bluetooth_confirm": {
         "title": "JK BMS gefunden",
-        "description": "**{name}** ({address}) einrichten?\n\nModell: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerie: {serial_number}"
+        "description": "**{name}** ({address}) einrichten?\n\nModell: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerie: {serial_number}",
+        "data": {
+          "adapter": "Bluetooth-Adapter",
+          "password": "Einstellungs-Passwort (optional, PIN)"
+        }
       }
     },
     "abort": {
@@ -23,19 +29,24 @@
       "cannot_connect": "Verbindung zum BMS fehlgeschlagen. JK-App schließen und Reichweite prüfen.",
       "device_not_found": "Das BMS ist über Bluetooth nicht sichtbar.",
       "timeout": "Das BMS hat nicht geantwortet. JK-App schließen und erneut versuchen.",
-      "not_a_jk_bms": "Das Gerät hat nicht mit einem JK-BMS-Erkennungsframe geantwortet."
+      "not_a_jk_bms": "Das Gerät hat nicht mit einem JK-BMS-Erkennungsframe geantwortet.",
+      "invalid_password": "Das Passwort darf nur Ziffern enthalten."
     }
   },
   "options": {
     "step": {
       "init": {
         "title": "Verbindung",
-        "description": "**Dauerverbindung**: Live-Daten, aber die JK-App kann sich währenddessen nicht verbinden.\n\n**Intervall**: Home Assistant verbindet, liest einen Frame und trennt wieder. Die JK-App bleibt nutzbar.",
+        "description": "**Dauerverbindung**: Live-Daten, aber die JK-App kann sich währenddessen nicht verbinden.\n\n**Intervall**: Home Assistant verbindet, liest einen Frame und trennt wieder. Die JK-App bleibt nutzbar.\n\n**Einstellungs-Passwort**: Nur nötig, wenn die JK-App nach einem Passwort fragt (Werkseinstellung 123456). Es wird vor Schreibzugriffen an das BMS gesendet.",
         "data": {
           "mode": "Modus",
-          "interval": "Intervall (nur im Intervall-Modus)"
+          "interval": "Intervall (nur im Intervall-Modus)",
+          "password": "Einstellungs-Passwort (PIN)"
         }
       }
+    },
+    "error": {
+      "invalid_password": "Das Passwort darf nur Ziffern enthalten."
     }
   },
   "entity": {
