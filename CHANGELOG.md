@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.4
+
+- Kommandos an das BMS werden jetzt mit Antwort-Erwartung geschrieben (fällt bei
+  Bedarf auf "ohne Antwort" zurück) – ohne das ignoriert die BMS-Firmware den
+  Datenabruf, die Verbindung stand, aber es kamen keine Messwerte
+- Der Ready-Frame des BMS (`AA 55 90 EB C8 01 01 … 44`) wird aus dem
+  Datenstrom entfernt, damit er keinen Frame verschluckt
+
 ## 0.5.3
 
 - Verbindungsaufbau robuster: bis zu 3 Versuche pro Link, jeder Versuch mit

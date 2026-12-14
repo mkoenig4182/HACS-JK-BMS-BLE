@@ -172,6 +172,7 @@ class JkBmsTransport:
             raise BleakError("JK BMS characteristic FFE1 not found")
         self._write_uuid = write_uuid
         self._notify_uuid = notify_uuid
+        _LOGGER.debug("Subscribed to %s, writing via %s", notify_uuid, write_uuid)
         await client.start_notify(notify_uuid, self._handle_notification)
 
     async def async_send(self, register: int, value: int = 0, length: int = 0) -> None:
@@ -179,9 +180,19 @@ class JkBmsTransport:
         client = self._client
         if client is None or self._write_uuid is None:
             raise BleakError("Not connected")
-        await client.write_gatt_char(
-            self._write_uuid, build_command(register, value, length), response=False
-        )
+        # The BMS needs a write with response; without it the firmware ignores
+        # the command (seen with a write-only characteristic).
+        try:
+            await client.write_gatt_char(
+                self._write_uuid, build_command(register, value, length), response=True
+            )
+        except BleakError as err:
+            _LOGGER.debug("Write with response failed, retrying without: %r", err)
+            await client.write_gatt_char(
+                self._write_uuid,
+                build_command(register, value, length),
+                response=False,
+            )
 
     async def async_send_with_ack(
         self,

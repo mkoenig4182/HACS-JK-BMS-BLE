@@ -44,6 +44,8 @@ REG_BALANCER_SWITCH: Final = 0x1F
 
 MAX_CELLS: Final = 32
 KEEPALIVE: Final = b"AT\r\n"
+# The BMS sends this frame once it is awake (attached to a reply in v19.05).
+READY_FRAME: Final = COMMAND_HEADER + bytes((0xC8, 0x01, 0x01)) + bytes(12) + b"\x44"
 # The BMS reports -2000 for a temperature sensor that is not connected.
 TEMPERATURE_NOT_CONNECTED: Final = -200.0
 
@@ -84,8 +86,11 @@ class FrameAssembler:
 
     def feed(self, chunk: bytes | bytearray) -> list[bytes]:
         """Add one notification and return the frames it completed."""
+        # Keepalives ("AT\r\n") and the ready frame are no measurements.
         if chunk and chunk == KEEPALIVE * (len(chunk) // len(KEEPALIVE)):
             return []
+        if READY_FRAME in bytes(chunk):
+            chunk = bytes(chunk).replace(READY_FRAME, b"")
         if chunk[:4] == FRAME_HEADER:
             self._buffer.clear()
         self._buffer.extend(chunk)
