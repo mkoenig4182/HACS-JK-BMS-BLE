@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.9
+
+- Adapter-Erkennung richtiggestellt: nur die Geräte der Bluetooth-Konfiguration
+  werden ausgewertet, ESPHome-Proxys werden nicht mehr als lokaler Adapter
+  eingeordnet. Der lokale Adapter heißt dadurch auch neben einem Proxy
+  `Bluetooth`
+
 ## 0.2.8
 
 - Lokaler Adapter wird auch neben einem Proxy als `Bluetooth` beschriftet: die

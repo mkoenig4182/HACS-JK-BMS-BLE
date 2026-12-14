@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 from homeassistant import config_entries
@@ -15,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.device_registry import format_mac
 
-from custom_components.jk_bms_ble.config_flow import JkBmsConfigFlow, looks_like_jk_bms
+from custom_components.jk_bms_ble.config_flow import looks_like_jk_bms
 from custom_components.jk_bms_ble.const import CONF_ADAPTER, CONF_PASSWORD, DOMAIN
 from custom_components.jk_bms_ble.protocol import DeviceInfo
 from custom_components.jk_bms_ble.transport import ProbeTransport
@@ -357,7 +358,53 @@ async def test_adapter_options_and_labels(hass: HomeAssistant) -> None:
     assert fields[CONF_ADDRESS].config["options"][0]["label"].startswith("JK_B2A8S20P")
 
 
-async def test_local_adapter_is_labelled_alongside_a_proxy(hass: HomeAssistant) -> None:
+@pytest.fixture
+def bluetooth_entries(hass: HomeAssistant) -> None:
+    """Register a local adapter and a proxy entry of the bluetooth integration."""
+    for entry_id, data in (
+        ("bt-adapter", {CONF_ADDRESS: "A8:A0:92:DE:CD:66", "hci": 0}),
+        ("bt-proxy", {CONF_ADDRESS: "30:C9:22:EF:1E:E2"}),
+    ):
+        hass.config_entries._entries[entry_id] = config_entries.ConfigEntry(
+            version=1,
+            minor_version=1,
+            domain="bluetooth",
+            title=entry_id,
+            data=data,
+            source=config_entries.SOURCE_INTEGRATION_DISCOVERY,
+            unique_id=data[CONF_ADDRESS],
+            discovery_keys={},
+            options={},
+            subentries_data={},
+        )
+
+
+class FakeDevice:
+    """Device registry entry of a bluetooth scanner."""
+
+    def __init__(self, connections: set[tuple[str, str]]) -> None:
+        """Store the connections."""
+        self.connections = connections
+
+
+class FakeRegistry:
+    """Device registry double that maps bluetooth entries to their devices."""
+
+    def __init__(self, local: str) -> None:
+        """Store the MAC of the local adapter."""
+        self._local = local
+
+    def async_get_device(self, identifiers=None, connections=None) -> FakeDevice:
+        """Return the device of an adapter entry, proxies have none."""
+        _domain, entry_id = next(iter(identifiers))
+        if entry_id == "bt-adapter":
+            return FakeDevice({("bluetooth", self._local.replace("_adapter", ""))})
+        return None
+
+
+async def test_local_adapter_is_labelled_alongside_a_proxy(
+    hass: HomeAssistant, bluetooth_entries: None
+) -> None:
     """The adapter of this host is 'Bluetooth', even when listed with its MAC."""
     info = build_service_info(source="A8:A0:92:DE:CD:66")
     local = format_mac("A8:A0:92:DE:CD:66_adapter")
@@ -378,10 +425,9 @@ async def test_local_adapter_is_labelled_alongside_a_proxy(hass: HomeAssistant) 
                 type("Scanner", (), {"source": proxy})(),
             ],
         ),
-        patch.object(
-            JkBmsConfigFlow,
-            "_local_adapter_sources",
-            return_value={local},
+        patch(
+            "custom_components.jk_bms_ble.config_flow.dr.async_get",
+            return_value=FakeRegistry(local),
         ),
     ):
         result = await hass.config_entries.flow.async_init(

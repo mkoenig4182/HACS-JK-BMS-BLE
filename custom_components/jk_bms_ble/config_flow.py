@@ -14,7 +14,6 @@ except ModuleNotFoundError:  # older releases use voluptuous
     import voluptuous as probatio  # type: ignore[no-redef]
 from bleak.exc import BleakError
 from homeassistant.components.bluetooth import (
-    ADAPTER_ADDRESS,
     BluetoothServiceInfoBleak,
     async_current_scanners,
     async_discovered_service_info,
@@ -24,7 +23,7 @@ from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResu
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, format_mac
 from homeassistant.helpers.selector import (
     SelectOptionDict,
     SelectSelector,
@@ -51,6 +50,7 @@ from .transport import ProbeTransport
 _LOGGER = logging.getLogger(__name__)
 
 ADAPTER_SOURCE_SUFFIX = "_adapter"
+DOMAIN_BLUETOOTH = "bluetooth"
 
 
 class NothingDiscoveredError(Exception):
@@ -278,19 +278,23 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         return bool(self._discovered)
 
     def _local_adapter_sources(self) -> set[str]:
-        """Return the scanner sources of the bluetooth adapters of this host."""
+        """Return the scanner sources of the bluetooth adapters of this host.
+
+        Only the devices of the bluetooth config entries are inspected, so a
+        proxy is never mistaken for an adapter.
+        """
         sources: set[str] = set()
+        registry = dr.async_get(self.hass)
         for entry in self._async_current_entries():
             if entry.domain != "bluetooth":
                 continue
             sources.add(f"hci{entry.data.get('hci', 0)}")
-            device = dr.async_get(self.hass).async_get_device(
-                connections={("bluetooth", entry.data.get(ADAPTER_ADDRESS, ""))}
-            )
-            if device is not None:
-                for connection in device.connections:
-                    if connection[0] == "bluetooth":
-                        sources.add(f"{connection[1]}_adapter")
+            device = registry.async_get_device({(DOMAIN_BLUETOOTH, entry.entry_id)})
+            if device is None:
+                continue
+            for connection in device.connections:
+                if connection[0] == CONNECTION_BLUETOOTH:
+                    sources.add(f"{connection[1]}_adapter")
         return sources
 
     def _async_adapter_options(self, address: str | None) -> list[tuple[str, str]]:
