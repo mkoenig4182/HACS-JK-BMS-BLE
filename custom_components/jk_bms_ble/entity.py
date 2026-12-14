@@ -2,11 +2,36 @@
 
 from __future__ import annotations
 
+import json
+import pathlib
+from functools import lru_cache
+
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import JkBmsConfigEntry, JkBmsCoordinator
+
+
+@lru_cache(maxsize=1)
+def _object_id_bases() -> dict[str, str]:
+    """Return the stored name of every entity, independent of the language.
+
+    Home Assistant derives the entity id from the localised name unless the
+    integration supplies one, so a German install would produce
+    ``sensor...._spannung``. The English strings file is the stable source.
+    """
+    path = pathlib.Path(__file__).with_name("strings.json")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):  # pragma: no cover - broken install
+        return {}
+    bases: dict[str, str] = {}
+    for platform in data.get("entity", {}).values():
+        for key, value in platform.items():
+            if isinstance(value, dict) and (name := value.get("name")):
+                bases.setdefault(key, name)
+    return bases
 
 
 class JkBmsEntity(CoordinatorEntity[JkBmsCoordinator]):
@@ -23,6 +48,12 @@ class JkBmsEntity(CoordinatorEntity[JkBmsCoordinator]):
         """Initialize the entity."""
         super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.address}-{key}"
+        # The entity id is built from this name (with the device name in
+        # front). Derived from the stored translation, so it does not depend on
+        # the language and never falls back to a device class name.
+        base = _object_id_bases().get(key)
+        if base:
+            self._attr_object_id_base = base
 
     @property
     def available(self) -> bool:

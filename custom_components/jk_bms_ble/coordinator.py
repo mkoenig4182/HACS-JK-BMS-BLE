@@ -273,10 +273,11 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
 
     # ---------------------------------------------------------------- link ---
     async def _async_link_loop(self) -> None:
-        """Connect, recover from errors and reconnect after a lost link.
+        """Keep the connection open and reconnect when it really drops.
 
-        Every connection makes the BMS beep and closes the JK app of the phone.
-        After ``MAX_CONNECT_ATTEMPTS`` failed links the integration stays quiet
+        The BMS beeps on every new connection, so a reconnect is only done
+        when the link is gone (not while data still flows) and at most
+        ``MAX_CONNECT_ATTEMPTS`` times. After that the integration stays quiet
         until it is reloaded (options changed or Home Assistant restarted).
         """
         delay = RETRY_DELAY
@@ -286,8 +287,7 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
                     f"gave up after {self._connect_failures} attempts, reload to retry"
                 )
                 _LOGGER.warning(
-                    "%s: %d connection attempts failed, giving up until the "
-                    "integration is reloaded",
+                    "%s: %d connection attempts failed, staying quiet until reload",
                     self.address,
                     self._connect_failures,
                 )
@@ -295,14 +295,17 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             ble_device: BLEDevice | None = self._async_ble_device()
             if ble_device is None:
                 self.last_error = "device not found"
-                _LOGGER.warning("%s: not in reach", self.address)
                 self._connect_failures += 1
+                _LOGGER.warning(
+                    "%s: not in reach (attempt %d of %d)",
+                    self.address,
+                    self._connect_failures,
+                    MAX_CONNECT_ATTEMPTS,
+                )
             else:
                 try:
                     await self._transport.async_connect(
-                        ble_device,
-                        self.device_name,
-                        refresh_device=self._async_ble_device,
+                        ble_device, self.device_name, refresh_device=None
                     )
                 except Exception as err:  # any error ends the attempt
                     self.last_error = f"{type(err).__name__}: {err}"
@@ -316,13 +319,25 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
                     )
                 else:
                     delay = RETRY_DELAY
-                    self._connect_failures = 0
-                    self.connect_count += 1
                     _LOGGER.warning("%s: connected", self.address)
                     try:
                         await self._async_serve_connection()
                     finally:
                         await self._transport.async_disconnect()
+                    self._transport.last_link_had_data = self._transport.frames > 0
+                    if self._transport.last_link_had_data:
+                        # The link worked and dropped later: the BMS was awake
+                        # anyway, a new connection is fine and beeps once.
+                        self._connect_failures = 0
+                        self.connect_count += 1
+                    else:
+                        self._connect_failures += 1
+                        _LOGGER.warning(
+                            "%s: connected but no data, attempt %d of %d",
+                            self.address,
+                            self._connect_failures,
+                            MAX_CONNECT_ATTEMPTS,
+                        )
                     self.last_error = "connection lost"
             await self._async_sleep(delay)
             delay = min(delay * 2, MAX_RETRY_DELAY)
@@ -340,7 +355,11 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             pass
 
     async def _async_serve_connection(self) -> None:
-        """Keep the stream alive and reconnect when it stops."""
+        """Keep the stream alive while the link stays up.
+
+        Returns only when the transport is disconnected or the stop event is
+        set; a silent link is revived with a plain request (no reconnect).
+        """
         timeout = (
             STALE_TIMEOUT_PERSISTENT if self._persistent else STALE_TIMEOUT_INTERVAL
         )
@@ -351,7 +370,10 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
                 return
             idle = self.hass.loop.time() - self._last_frame_at
             if idle > timeout:
+                # The BMS is silent although the link is up: drop the stale
+                # link instead of waiting forever.
                 _LOGGER.debug("%s: no data for %.0fs, reconnecting", self.address, idle)
+                await self._transport.async_disconnect()
                 return
             if idle > timeout / 3:
                 # A request that is acknowledged restarts the stream.

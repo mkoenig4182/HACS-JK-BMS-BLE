@@ -332,34 +332,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         for entry in self._async_current_entries():
             if entry.domain != DOMAIN_BLUETOOTH:
                 continue
-            # 2026.12 stores nothing in entry.data any more; the name of the
-            # device ("hci0 (A8:A0:92:DE:CD:66)") and its bluetooth connection
-            # carry the adapter name and the MAC of the radio.
-            name = str(entry.title or "")
-            if match := re.search(r"hci\d+", name):
-                sources.add(match.group())
-            if entry.unique_id:
-                sources.add(str(entry.unique_id))
-            # Supported lookup instead of the deprecated registry mapping: an
-            # adapter entry is found by the bluetooth connection of its radio.
-            device = (
-                registry.async_get_device(
-                    connections={(CONNECTION_BLUETOOTH, str(entry.unique_id))}
-                )
-                if entry.unique_id
-                else None
-            )
-            devices = [device] if device is not None else []
-            for device in devices:
-                for connection in device.connections:
-                    if connection[0] == CONNECTION_BLUETOOTH:
-                        sources.add(connection[1])
-                        sources.add(f"{connection[1]}_adapter")
-                # Proxies have no bluetooth connection, but MAC in the name.
-                if device.name and (label_mac := _MAC_IN_TEXT.search(device.name)):
-                    sources.add(label_mac.group())
-                    if hci := re.search(r"hci\d+", device.name):
-                        sources.add(hci.group())
+            sources.update(_adapter_entry_sources(registry, entry))
         return sorted(sources)
 
     def _async_adapter_options(self, address: str | None) -> list[tuple[str, str]]:
@@ -541,6 +514,41 @@ def _select(pairs: list[tuple[str, str]], selected: str | None) -> SelectSelecto
             sort=False,
         )
     )
+
+
+def _adapter_entry_sources(registry: Any, entry: Any) -> set[str]:
+    """Return the scanner sources of one bluetooth config entry."""
+    sources: set[str] = set()
+    # 2026.12 stores nothing in entry.data any more; the name of the device
+    # ("hci0 (A8:A0:92:DE:CD:66)") and its bluetooth connection carry the
+    # adapter name and the MAC of the radio.
+    if match := re.search(r"hci\d+", str(entry.title or "")):
+        sources.add(match.group())
+    if entry.unique_id:
+        sources.add(str(entry.unique_id))
+    # Supported lookup instead of the deprecated registry mapping: an adapter
+    # entry is found by the bluetooth connection of its radio.
+    device = None
+    if entry.unique_id:
+        finder = getattr(registry, "async_get_device_by_connection", None)
+        if callable(finder):
+            device = finder(entry.entry_id, (CONNECTION_BLUETOOTH, entry.unique_id))
+        else:
+            device = registry.async_get_device(
+                connections={(CONNECTION_BLUETOOTH, str(entry.unique_id))}
+            )
+    if device is None:
+        return sources
+    for connection in device.connections:
+        if connection[0] == CONNECTION_BLUETOOTH:
+            sources.add(connection[1])
+            sources.add(f"{connection[1]}_adapter")
+    # Proxies have no bluetooth connection, but MAC in the name.
+    if device.name and (label_mac := _MAC_IN_TEXT.search(device.name)):
+        sources.add(label_mac.group())
+        if hci := re.search(r"hci\d+", device.name):
+            sources.add(hci.group())
+    return sources
 
 
 def _device_options(devices: list[BluetoothServiceInfoBleak]) -> list[tuple[str, str]]:

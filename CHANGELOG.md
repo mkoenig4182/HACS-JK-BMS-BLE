@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.0
+
+- **Entity-IDs einheitlich:** der Object-ID-Basisname kommt aus der
+  hinterlegten Übersetzung (englisch), nicht mehr aus dem sprachabhängigen
+  Anzeigenamen. Vorher entstanden je nach Reihenfolge/Sprache mal
+  `sensor.<serial>_spannung`, mal nur `sensor.spannung` – jetzt immer
+  `<Seriennummer>_<Name>`
+- **Gerätename** ist die Seriennummer und wird nicht mehr durch ein leeres
+  `name`-Attribut gelöscht
+- Dauerhafte Verbindung: neu verbinden nur, wenn der Link wirklich weg ist,
+  nach wie vor höchstens 5 Versuche, danach Ruhe bis zum Reload
+  (eine Verbindung ohne Daten zählt als Fehlversuch)
+- `device_registry.async_get_device` (Deprecation-Warnung ab HA 2026.12) wird
+  nur noch auf älteren Versionen genutzt; neuere werden per
+  `async_get_device_by_identifier`/`async_get_device_by_connection` abgefragt
+
 ## 0.5.5
 
 - **Höchstens 5 Verbindungsversuche**, danach bleibt die Integration ruhig, bis

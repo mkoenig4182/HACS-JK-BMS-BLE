@@ -68,6 +68,10 @@ class JkBmsTransport:
         self.on_cell_data: Callable[[CellData], None] | None = None
         self.on_settings: Callable[[Settings], None] | None = None
         self.on_device_info: Callable[[DeviceInfo], None] | None = None
+        # True when the last link delivered data (a real connection, not a
+        # dead end that only made the BMS beep).
+        self.last_link_had_data = False
+        self._frames = 0
 
     @property
     def connected(self) -> bool:
@@ -82,8 +86,8 @@ class JkBmsTransport:
 
     @property
     def frames(self) -> int:
-        """Return the number of complete frames."""
-        return self._assembler.frames
+        """Return the number of complete frames of the last link."""
+        return self._frames
 
     @property
     def last_frame(self) -> bytes:
@@ -136,6 +140,7 @@ class JkBmsTransport:
         else:
             raise last_error
         self._assembler.reset()
+        self._frames = 0
         await self._async_subscribe()
         await self.async_send(CMD_DEVICE_INFO)
         await self.async_send(CMD_CELL_INFO)
@@ -246,6 +251,7 @@ class JkBmsTransport:
         """Decode notification data."""
         for frame in self._assembler.feed(data):
             self._last_frame = frame
+            self._frames += 1
             kind = frame_type(frame)
             if kind == FRAME_CELL_DATA:
                 if self.on_cell_data is not None:

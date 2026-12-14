@@ -55,16 +55,21 @@ async def async_unload_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> bo
 def _async_own_devices(hass: HomeAssistant, entry: ConfigEntry) -> list[dr.DeviceEntry]:
     """Return the devices of this entry.
 
-    ``async_get_device`` with identifiers is the supported lookup; the
-    registry mapping was deprecated in Home Assistant 2026.12.
+    Newer Home Assistant versions offer a lookup by identifier; older ones only
+    the generic one, which is deprecated since 2026.12 but still the only way
+    there. The feature check keeps the log free of deprecation warnings.
     """
     registry = dr.async_get(hass)
-    device = registry.async_get_device(
-        identifiers={(DOMAIN, format_mac(entry.data[CONF_ADDRESS]))}
-    )
-    if device is None or entry.entry_id not in device.config_entries:
-        return []
-    return [device]
+    identifier = (DOMAIN, format_mac(entry.data[CONF_ADDRESS]))
+    devices: list[dr.DeviceEntry] = []
+    lookup = getattr(registry, "async_get_device_by_identifier", None)
+    found = (
+        lookup(entry.entry_id, identifier) if callable(lookup) else None
+    ) or getattr(registry, "async_get_device", None)
+    device = found(identifiers={identifier}) if callable(found) else None
+    if device is not None:
+        devices.append(device)
+    return [item for item in devices if entry.entry_id in item.config_entries]
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
