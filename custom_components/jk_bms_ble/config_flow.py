@@ -77,17 +77,19 @@ def looks_like_jk_bms(name: str | None) -> bool:
 
 
 def _device_has_connection(hass: Any, address: str) -> bool:
-    """Return True if an integration registered a device for a bluetooth address."""
+    """Return True if an integration registered a device for a bluetooth address.
+
+    The device registry only keeps one entry per connection and indexes it, so
+    the private index is read directly: an empty result means unknown. That
+    search stays correct with duplicates and works on every Home Assistant
+    version (``async_get_device`` is deprecated, removed in 2027.8).
+    """
     registry = async_get_device_registry(hass)
     connection = (CONNECTION_BLUETOOTH, format_mac(address))
-    # ``async_get_device`` is deprecated: identifiers and connections are no
-    # longer unique across config entries (removed in Home Assistant 2027.8).
-    getter = getattr(registry, "async_get_device_by_connection", None)
-    if getter is not None:
-        return any(
-            getter(entry.entry_id, {connection}) is not None
-            for entry in hass.config_entries.async_entries()
-        )
+    devices = getattr(registry, "devices", None)
+    connections = getattr(devices, "_connections", None)
+    if isinstance(connections, dict):
+        return connections.get(connection) is not None
     return any(connection in device.connections for device in registry.devices.values())
 
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.6
+
+- Fehler behoben: die Gerätesuche nach einer Bluetooth-Adresse nutzt den
+  Verbindungsindex der Geräteregistry (kein Fehler 500 und keine veralteten
+  Aufrufe mehr)
+
 ## 0.3.5
 
 - Fehler behoben: `async_get_device_by_connection` erwartet in Home Assistant
