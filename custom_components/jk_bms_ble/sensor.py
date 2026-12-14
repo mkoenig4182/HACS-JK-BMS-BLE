@@ -66,7 +66,7 @@ class JkBmsSensorDescription(SensorEntityDescription):
 SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     JkBmsSensorDescription(
         key="total_voltage",
-        name="Voltage",
+        translation_key="total_voltage",
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
@@ -76,7 +76,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="current",
-        name="Current",
+        translation_key="current",
         device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
@@ -85,7 +85,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="balance_current",
-        name="Balance_current",
+        translation_key="balance_current",
         device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
@@ -95,7 +95,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="state_of_charge",
-        name="Soc",
+        translation_key="state_of_charge",
         device_class=SensorDeviceClass.BATTERY,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
@@ -104,7 +104,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="power",
-        name="Power",
+        translation_key="power",
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfPower.WATT,
@@ -114,7 +114,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="nominal_capacity",
-        name="Capacity",
+        translation_key="nominal_capacity",
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="Ah",
         suggested_display_precision=2,
@@ -123,7 +123,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="aged_capacity",
-        name="Aged_capacity",
+        translation_key="aged_capacity",
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="Ah",
         suggested_display_precision=2,
@@ -132,7 +132,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="state_of_health",
-        name="Soh",
+        translation_key="state_of_health",
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
         suggested_display_precision=1,
@@ -141,7 +141,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="total_charging_cycle_capacity",
-        name="Total_charge_throughput",
+        translation_key="total_charging_cycle_capacity",
         state_class=SensorStateClass.TOTAL_INCREASING,
         native_unit_of_measurement="Ah",
         suggested_display_precision=2,
@@ -150,14 +150,14 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="cycle_count",
-        name="Num_cycles",
+        translation_key="cycle_count",
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:battery-sync",
         value_fn=lambda data: data.cycle_count,
     ),
     JkBmsSensorDescription(
         key="capacity_remaining",
-        name="Charge",
+        translation_key="capacity_remaining",
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="Ah",
         suggested_display_precision=2,
@@ -166,7 +166,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="mosfet_temperature",
-        name="Mos_temperature",
+        translation_key="mosfet_temperature",
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -176,7 +176,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="temperature_1",
-        name="Cell Temperature 1",
+        translation_key="temperature_1",
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -185,7 +185,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="temperature_2",
-        name="Cell Temperature 2",
+        translation_key="temperature_2",
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -194,7 +194,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="total_runtime",
-        name="Uptime",
+        translation_key="total_runtime",
         device_class=SensorDeviceClass.DURATION,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="s",
@@ -203,7 +203,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="cell_voltage_min",
-        name="Cell Volt min",
+        translation_key="cell_voltage_min",
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
@@ -212,7 +212,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="cell_voltage_max",
-        name="Cell Volt max",
+        translation_key="cell_voltage_max",
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
@@ -221,7 +221,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="average_cell_voltage",
-        name="Cell Volt average",
+        translation_key="average_cell_voltage",
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
@@ -230,7 +230,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="cell_voltage_median",
-        name="Cell Volt median",
+        translation_key="cell_voltage_median",
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
@@ -239,7 +239,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="delta_cell_voltage",
-        name="Cell Volt delta",
+        translation_key="delta_cell_voltage",
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
@@ -248,19 +248,19 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="min_voltage_cell",
-        name="Cell Index min",
+        translation_key="min_voltage_cell",
         icon="mdi:arrow-down-bold-box-outline",
         value_fn=lambda data: data.min_voltage_cell,
     ),
     JkBmsSensorDescription(
         key="max_voltage_cell",
-        name="Cell Index max",
+        translation_key="max_voltage_cell",
         icon="mdi:arrow-up-bold-box-outline",
         value_fn=lambda data: data.max_voltage_cell,
     ),
     JkBmsSensorDescription(
         key="charging_power",
-        name="Charging power",
+        translation_key="charging_power",
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfPower.WATT,
@@ -270,7 +270,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="discharging_power",
-        name="Discharging power",
+        translation_key="discharging_power",
         device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfPower.WATT,
@@ -280,14 +280,14 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="balancer_status",
-        name="Balancer status",
+        translation_key="balancer_status",
         icon="mdi:seesaw",
         value_fn=lambda data: data.balancer_status,
         dynamic=True,
     ),
     JkBmsSensorDescription(
         key="faults",
-        name="Active alarms",
+        translation_key="faults",
         icon="mdi:alert-circle-outline",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: len(data.errors) or None,
@@ -346,14 +346,14 @@ def _num_samples(coordinator: JkBmsCoordinator) -> int:
 LINK_SENSORS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="link_connects",
-        name="Link connects",
+        translation_key="link_connects",
         state_class=SensorStateClass.TOTAL_INCREASING,
         icon="mdi:connection",
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
     SensorEntityDescription(
         key="link_age",
-        name="Link age",
+        translation_key="link_age",
         device_class=SensorDeviceClass.DURATION,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="s",
@@ -361,7 +361,7 @@ LINK_SENSORS: tuple[SensorEntityDescription, ...] = (
     ),
     SensorEntityDescription(
         key="num_samples",
-        name="Num_samples",
+        translation_key="num_samples",
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:counter",
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -379,7 +379,7 @@ class JkBmsSettingsSensorDescription(SensorEntityDescription):
 SETTINGS_SENSORS: tuple[JkBmsSettingsSensorDescription, ...] = (
     JkBmsSettingsSensorDescription(
         key="nominal_capacity_settings",
-        name="Configured capacity",
+        translation_key="nominal_capacity_settings",
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="Ah",
         icon="mdi:battery-sync",
@@ -389,14 +389,14 @@ SETTINGS_SENSORS: tuple[JkBmsSettingsSensorDescription, ...] = (
     ),
     JkBmsSettingsSensorDescription(
         key="device_model",
-        name="Model",
+        translation_key="device_model",
         icon="mdi:chip",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda settings, info: info.model if info else None,
     ),
     JkBmsSettingsSensorDescription(
         key="manufacturing_date",
-        name="Manufacturing date",
+        translation_key="manufacturing_date",
         icon="mdi:calendar-clock",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda settings, info: info.manufacturing_date if info else None,

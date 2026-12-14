@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.2
+
+- **Entity-IDs korrigiert:** die Entitäten tragen jetzt `translation_key` statt
+  fester Namen. Vorher wurde die ID nur aus dem Namen gebildet
+  (`sensor.aged_capacity`), jetzt steht das Gerät davor
+  (`sensor.411122c1369_aged_capacity`, mit dem Gerätenamen `<Seriennummer>
+  (<Pack>)` wie bei Batmon auch `sensor.411122c1369_diy360ah_aged_capacity`)
+- Die Entity-IDs werden bei bestehenden Einträgen einmalig neu vergeben
+
 ## 0.5.1
 
 - Gerät heißt jetzt mit der Seriennummer (nicht mehr unbenannt), ein selbst

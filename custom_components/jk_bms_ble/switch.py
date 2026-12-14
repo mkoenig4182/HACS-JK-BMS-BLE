@@ -36,19 +36,19 @@ SWITCHES: tuple[JkBmsSwitchDescription, ...] = (
     # Names as in batmon-ha, so the entity ids stay the same.
     JkBmsSwitchDescription(
         key="charging_mosfet",
-        name="charge",
+        translation_key="charging_mosfet",
         register=REG_CHARGING_SWITCH,
         icon="mdi:battery-charging",
     ),
     JkBmsSwitchDescription(
         key="discharging_mosfet",
-        name="discharge",
+        translation_key="discharging_mosfet",
         register=REG_DISCHARGING_SWITCH,
         icon="mdi:battery-arrow-down",
     ),
     JkBmsSwitchDescription(
         key="balancer",
-        name="balance",
+        translation_key="balancer",
         register=REG_BALANCER_SWITCH,
         icon="mdi:seesaw",
         entity_category=EntityCategory.CONFIG,
