@@ -274,16 +274,16 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             ble_device: BLEDevice | None = self._async_ble_device()
             if ble_device is None:
                 self.last_error = "device not found"
-                _LOGGER.debug("%s: not in reach", self.address)
+                _LOGGER.warning("%s: not in reach", self.address)
             else:
                 try:
                     await self._transport.async_connect(ble_device, self.device_name)
                 except Exception as err:  # any error ends the attempt
                     self.last_error = f"{type(err).__name__}: {err}"
-                    _LOGGER.debug("%s: connect failed: %s", self.address, err)
+                    _LOGGER.warning("%s: connect failed: %s", self.address, err)
                 else:
                     delay = RETRY_DELAY
-                    _LOGGER.debug("%s: connected", self.address)
+                    _LOGGER.warning("%s: connected", self.address)
                     try:
                         await self._async_serve_connection()
                     finally:

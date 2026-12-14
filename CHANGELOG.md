@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.4
+
+- Diagnose: Verbindungsaufbau des BMS wird als Warnung protokolliert
+  (`connected`, `not in reach`, `connect failed`), damit das Systemprotokoll
+  den Grund für fehlende Werte zeigt
+
 ## 0.4.3
 
 - **Bluetooth-Suche repariert:** Home Assistant 2026.12 meldet Werbepakete mit
