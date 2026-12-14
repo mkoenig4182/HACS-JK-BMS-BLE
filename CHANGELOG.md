@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.7
+
+- Debug-Ausgabe der Geräteverbindungen (Adressen), um die Geräteliste
+  zuzuordnen
+
 ## 0.3.6
 
 - Fehler behoben: die Gerätesuche nach einer Bluetooth-Adresse nutzt den
