@@ -107,6 +107,8 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         self._info_listeners: list[Callable[[], None]] = []
         self._last_frame_at = 0.0
         self._connect_failures = 0
+        self.connect_count = 0
+        self.frame_count = 0
         self._unregister_scan: Callable[[], None] = async_register_address_callback(
             hass,
             callback(lambda service_info, change: None),
@@ -189,6 +191,7 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
     @callback
     def _handle_cell_data(self, data: CellData) -> None:
         self._note_frame()
+        self.frame_count += 1
         self.async_set_updated_data(data)
 
     @callback
@@ -290,6 +293,7 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
                     self._connect_failures += 1
                 else:
                     delay = RETRY_DELAY
+                    self.connect_count += 1
                     _LOGGER.warning("%s: connected", self.address)
                     try:
                         await self._async_serve_connection()

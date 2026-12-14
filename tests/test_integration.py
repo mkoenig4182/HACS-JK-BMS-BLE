@@ -19,7 +19,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.jk_bms_ble import protocol
+from custom_components.jk_bms_ble import async_migrate_entry, protocol
 from custom_components.jk_bms_ble.const import (
     CONF_INTERVAL,
     CONF_MARK_OFFLINE,
@@ -145,7 +145,7 @@ async def _setup(
     options: dict | None = None,
 ):
     entry = config_entries.ConfigEntry(
-        version=1,
+        version=2,
         minor_version=1,
         domain=DOMAIN,
         title="Battery",
@@ -192,6 +192,9 @@ async def test_entities_are_created(
     assert "cell_voltage_8" in keys
     assert "cell_voltage_32" not in keys
     assert "balancer" in keys
+    # batmon names: the entity ids follow them
+    assert "num_samples" in keys
+    assert "aged_capacity" in keys
 
 
 async def test_device_is_linked_to_the_mac(
@@ -208,9 +211,11 @@ async def test_device_is_linked_to_the_mac(
     assert devices, [device.connections for device in registry.devices.values()]
     device = devices[0]
     assert device.model == "JK_B2A8S20P"
-    assert device.model == "JK_B2A8S20P"
     assert device.sw_version == "11.48"
-    assert device.name == "Battery"
+    # No fixed name: Home Assistant names the device by its serial number and
+    # keeps the name the user gave it.
+    assert device.name is None
+    assert device.serial_number == "SN0001"
 
 
 async def test_states(hass: HomeAssistant, transport: FakeTransport) -> None:
@@ -348,9 +353,14 @@ async def test_entities_become_unavailable_without_data(
         {CONF_MARK_OFFLINE: True, CONF_OFFLINE_AFTER: 1},
     )
     coordinator = entry.runtime_data
+    registry = er.async_get(hass)
+    ids = {
+        entity.unique_id.split("-", 1)[-1]: entity.entity_id
+        for entity in er.async_entries_for_config_entry(registry, entry.entry_id)
+    }
     assert coordinator.available is True
     assert coordinator.offline_after == 60
-    entity_id = "sensor.battery_power"
+    entity_id = ids["power"]
     assert _state(hass, entity_id) != "unavailable"
 
     coordinator._async_mark_offline()
@@ -397,3 +407,64 @@ async def test_stop_cancels_link(hass: HomeAssistant, transport: FakeTransport) 
     await coordinator.async_stop()
     await asyncio.sleep(0)
     assert coordinator._link_task is None
+
+
+async def test_migration_drops_old_entities_and_keeps_user_name(
+    hass: HomeAssistant, transport: FakeTransport
+) -> None:
+    """Version 2 renames the entities; a name given by the user is kept."""
+    entry = config_entries.ConfigEntry(
+        version=1,
+        minor_version=1,
+        domain=DOMAIN,
+        title="Battery",
+        data={CONF_ADDRESS: ADDRESS},
+        source=config_entries.SOURCE_BLUETOOTH,
+        unique_id="C8:47:80:2A:3B:51",
+        discovery_keys={},
+        options={},
+        subentries_data={},
+    )
+    hass.config_entries._entries[entry.entry_id] = entry
+    entity_registry = er.async_get(hass)
+    device_registry = dr.async_get(hass)
+    device = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, ADDRESS)},
+        name="Old name",
+    )
+    entity_registry.async_get_or_create(
+        "sensor", DOMAIN, f"{ADDRESS}-total_voltage", config_entry=entry
+    )
+    assert await async_migrate_entry(hass, entry) is True
+    assert entry.version == 2
+    assert er.async_entries_for_config_entry(entity_registry, entry.entry_id) == []
+    assert device_registry.async_get(device.id).name is None
+
+
+async def test_migration_keeps_the_name_of_the_user(
+    hass: HomeAssistant, transport: FakeTransport
+) -> None:
+    """A device the user renamed keeps its name during the migration."""
+    entry = config_entries.ConfigEntry(
+        version=1,
+        minor_version=1,
+        domain=DOMAIN,
+        title="Battery",
+        data={CONF_ADDRESS: ADDRESS},
+        source=config_entries.SOURCE_BLUETOOTH,
+        unique_id="C8:47:80:2A:3B:51",
+        discovery_keys={},
+        options={},
+        subentries_data={},
+    )
+    hass.config_entries._entries[entry.entry_id] = entry
+    device_registry = dr.async_get(hass)
+    device = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, ADDRESS)},
+        name="Old name",
+    )
+    device_registry.async_update_device(device.id, name_by_user="Wohnzimmer")
+    assert await async_migrate_entry(hass, entry) is True
+    assert device_registry.async_get(device.id).name_by_user == "Wohnzimmer"

@@ -81,7 +81,7 @@ def looks_like_jk_bms(name: str | None) -> bool:
 class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle discovery and the manual setup."""
 
-    VERSION = 1
+    VERSION = 2
 
     def __init__(self) -> None:
         """Initialize the flow."""

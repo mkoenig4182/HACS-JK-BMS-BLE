@@ -53,10 +53,10 @@
   "entity": {
     "sensor": {
       "total_voltage": {
-        "name": "Gesamtspannung"
+        "name": "Spannung"
       },
       "current": {
-        "name": "Strom"
+        "name": "Stromstärke"
       },
       "power": {
         "name": "Leistung"
@@ -71,10 +71,10 @@
         "name": "Ladezustand"
       },
       "state_of_health": {
-        "name": "Gesundheitszustand"
+        "name": "SOH"
       },
       "capacity_remaining": {
-        "name": "Restkapazität"
+        "name": "Ladung"
       },
       "capacity_nominal": {
         "name": "Nennkapazität"
@@ -83,7 +83,7 @@
         "name": "Zyklen"
       },
       "total_charging_cycle_capacity": {
-        "name": "Geladene Energie"
+        "name": "Ladedurchsatz"
       },
       "total_runtime": {
         "name": "Laufzeit"
@@ -92,16 +92,16 @@
         "name": "Zellspannung Ø"
       },
       "delta_cell_voltage": {
-        "name": "Zellspannungsdifferenz"
+        "name": "Zellspannung Delta"
       },
       "max_voltage_cell": {
-        "name": "Höchste Zelle"
+        "name": "Zellindex max"
       },
       "min_voltage_cell": {
-        "name": "Niedrigste Zelle"
+        "name": "Zellindex min"
       },
       "mosfet_temperature": {
-        "name": "MOSFET-Temperatur"
+        "name": "MOS-Temperatur"
       },
       "temperature_1": {
         "name": "Zelltemperatur 1"
@@ -133,201 +133,225 @@
         "name": "Herstellungsdatum"
       },
       "cell_voltage_1": {
-        "name": "Zelle 1 Spannung"
+        "name": "Cell Volt 1"
       },
       "cell_resistance_1": {
-        "name": "Zelle 1 Widerstand"
+        "name": "Cell Resistance 1"
       },
       "cell_voltage_2": {
-        "name": "Zelle 2 Spannung"
+        "name": "Cell Volt 2"
       },
       "cell_resistance_2": {
-        "name": "Zelle 2 Widerstand"
+        "name": "Cell Resistance 2"
       },
       "cell_voltage_3": {
-        "name": "Zelle 3 Spannung"
+        "name": "Cell Volt 3"
       },
       "cell_resistance_3": {
-        "name": "Zelle 3 Widerstand"
+        "name": "Cell Resistance 3"
       },
       "cell_voltage_4": {
-        "name": "Zelle 4 Spannung"
+        "name": "Cell Volt 4"
       },
       "cell_resistance_4": {
-        "name": "Zelle 4 Widerstand"
+        "name": "Cell Resistance 4"
       },
       "cell_voltage_5": {
-        "name": "Zelle 5 Spannung"
+        "name": "Cell Volt 5"
       },
       "cell_resistance_5": {
-        "name": "Zelle 5 Widerstand"
+        "name": "Cell Resistance 5"
       },
       "cell_voltage_6": {
-        "name": "Zelle 6 Spannung"
+        "name": "Cell Volt 6"
       },
       "cell_resistance_6": {
-        "name": "Zelle 6 Widerstand"
+        "name": "Cell Resistance 6"
       },
       "cell_voltage_7": {
-        "name": "Zelle 7 Spannung"
+        "name": "Cell Volt 7"
       },
       "cell_resistance_7": {
-        "name": "Zelle 7 Widerstand"
+        "name": "Cell Resistance 7"
       },
       "cell_voltage_8": {
-        "name": "Zelle 8 Spannung"
+        "name": "Cell Volt 8"
       },
       "cell_resistance_8": {
-        "name": "Zelle 8 Widerstand"
+        "name": "Cell Resistance 8"
       },
       "cell_voltage_9": {
-        "name": "Zelle 9 Spannung"
+        "name": "Cell Volt 9"
       },
       "cell_resistance_9": {
-        "name": "Zelle 9 Widerstand"
+        "name": "Cell Resistance 9"
       },
       "cell_voltage_10": {
-        "name": "Zelle 10 Spannung"
+        "name": "Cell Volt 10"
       },
       "cell_resistance_10": {
-        "name": "Zelle 10 Widerstand"
+        "name": "Cell Resistance 10"
       },
       "cell_voltage_11": {
-        "name": "Zelle 11 Spannung"
+        "name": "Cell Volt 11"
       },
       "cell_resistance_11": {
-        "name": "Zelle 11 Widerstand"
+        "name": "Cell Resistance 11"
       },
       "cell_voltage_12": {
-        "name": "Zelle 12 Spannung"
+        "name": "Cell Volt 12"
       },
       "cell_resistance_12": {
-        "name": "Zelle 12 Widerstand"
+        "name": "Cell Resistance 12"
       },
       "cell_voltage_13": {
-        "name": "Zelle 13 Spannung"
+        "name": "Cell Volt 13"
       },
       "cell_resistance_13": {
-        "name": "Zelle 13 Widerstand"
+        "name": "Cell Resistance 13"
       },
       "cell_voltage_14": {
-        "name": "Zelle 14 Spannung"
+        "name": "Cell Volt 14"
       },
       "cell_resistance_14": {
-        "name": "Zelle 14 Widerstand"
+        "name": "Cell Resistance 14"
       },
       "cell_voltage_15": {
-        "name": "Zelle 15 Spannung"
+        "name": "Cell Volt 15"
       },
       "cell_resistance_15": {
-        "name": "Zelle 15 Widerstand"
+        "name": "Cell Resistance 15"
       },
       "cell_voltage_16": {
-        "name": "Zelle 16 Spannung"
+        "name": "Cell Volt 16"
       },
       "cell_resistance_16": {
-        "name": "Zelle 16 Widerstand"
+        "name": "Cell Resistance 16"
       },
       "cell_voltage_17": {
-        "name": "Zelle 17 Spannung"
+        "name": "Cell Volt 17"
       },
       "cell_resistance_17": {
-        "name": "Zelle 17 Widerstand"
+        "name": "Cell Resistance 17"
       },
       "cell_voltage_18": {
-        "name": "Zelle 18 Spannung"
+        "name": "Cell Volt 18"
       },
       "cell_resistance_18": {
-        "name": "Zelle 18 Widerstand"
+        "name": "Cell Resistance 18"
       },
       "cell_voltage_19": {
-        "name": "Zelle 19 Spannung"
+        "name": "Cell Volt 19"
       },
       "cell_resistance_19": {
-        "name": "Zelle 19 Widerstand"
+        "name": "Cell Resistance 19"
       },
       "cell_voltage_20": {
-        "name": "Zelle 20 Spannung"
+        "name": "Cell Volt 20"
       },
       "cell_resistance_20": {
-        "name": "Zelle 20 Widerstand"
+        "name": "Cell Resistance 20"
       },
       "cell_voltage_21": {
-        "name": "Zelle 21 Spannung"
+        "name": "Cell Volt 21"
       },
       "cell_resistance_21": {
-        "name": "Zelle 21 Widerstand"
+        "name": "Cell Resistance 21"
       },
       "cell_voltage_22": {
-        "name": "Zelle 22 Spannung"
+        "name": "Cell Volt 22"
       },
       "cell_resistance_22": {
-        "name": "Zelle 22 Widerstand"
+        "name": "Cell Resistance 22"
       },
       "cell_voltage_23": {
-        "name": "Zelle 23 Spannung"
+        "name": "Cell Volt 23"
       },
       "cell_resistance_23": {
-        "name": "Zelle 23 Widerstand"
+        "name": "Cell Resistance 23"
       },
       "cell_voltage_24": {
-        "name": "Zelle 24 Spannung"
+        "name": "Cell Volt 24"
       },
       "cell_resistance_24": {
-        "name": "Zelle 24 Widerstand"
+        "name": "Cell Resistance 24"
       },
       "cell_voltage_25": {
-        "name": "Zelle 25 Spannung"
+        "name": "Cell Volt 25"
       },
       "cell_resistance_25": {
-        "name": "Zelle 25 Widerstand"
+        "name": "Cell Resistance 25"
       },
       "cell_voltage_26": {
-        "name": "Zelle 26 Spannung"
+        "name": "Cell Volt 26"
       },
       "cell_resistance_26": {
-        "name": "Zelle 26 Widerstand"
+        "name": "Cell Resistance 26"
       },
       "cell_voltage_27": {
-        "name": "Zelle 27 Spannung"
+        "name": "Cell Volt 27"
       },
       "cell_resistance_27": {
-        "name": "Zelle 27 Widerstand"
+        "name": "Cell Resistance 27"
       },
       "cell_voltage_28": {
-        "name": "Zelle 28 Spannung"
+        "name": "Cell Volt 28"
       },
       "cell_resistance_28": {
-        "name": "Zelle 28 Widerstand"
+        "name": "Cell Resistance 28"
       },
       "cell_voltage_29": {
-        "name": "Zelle 29 Spannung"
+        "name": "Cell Volt 29"
       },
       "cell_resistance_29": {
-        "name": "Zelle 29 Widerstand"
+        "name": "Cell Resistance 29"
       },
       "cell_voltage_30": {
-        "name": "Zelle 30 Spannung"
+        "name": "Cell Volt 30"
       },
       "cell_resistance_30": {
-        "name": "Zelle 30 Widerstand"
+        "name": "Cell Resistance 30"
       },
       "cell_voltage_31": {
-        "name": "Zelle 31 Spannung"
+        "name": "Cell Volt 31"
       },
       "cell_resistance_31": {
-        "name": "Zelle 31 Widerstand"
+        "name": "Cell Resistance 31"
       },
       "cell_voltage_32": {
-        "name": "Zelle 32 Spannung"
+        "name": "Cell Volt 32"
       },
       "cell_resistance_32": {
-        "name": "Zelle 32 Widerstand"
+        "name": "Cell Resistance 32"
+      },
+      "nominal_capacity": {
+        "name": "Kapazität"
+      },
+      "aged_capacity": {
+        "name": "Alterungskapazität"
+      },
+      "cell_voltage_min": {
+        "name": "Zellspannung min"
+      },
+      "cell_voltage_max": {
+        "name": "Zellspannung max"
+      },
+      "cell_voltage_median": {
+        "name": "Zellspannung Median"
+      },
+      "link_connects": {
+        "name": "Verbindungen"
+      },
+      "link_age": {
+        "name": "Alter der Verbindung"
+      },
+      "num_samples": {
+        "name": "Anzahl Messungen"
       }
     },
     "binary_sensor": {
       "charging": {
-        "name": "Laden"
+        "name": "Ladestatus"
       },
       "discharging": {
         "name": "Entladen"
@@ -336,21 +360,21 @@
         "name": "Balancing"
       },
       "charging_mosfet": {
-        "name": "Lade-MOSFET"
+        "name": "Ladeschalter"
       },
       "discharging_mosfet": {
-        "name": "Entlade-MOSFET"
+        "name": "Entladeschalter"
       },
       "fault": {
-        "name": "Alarm"
+        "name": "Problem"
       }
     },
     "switch": {
       "charging_mosfet": {
-        "name": "Lade-MOSFET"
+        "name": "Laden"
       },
       "discharging_mosfet": {
-        "name": "Entlade-MOSFET"
+        "name": "Entladen"
       },
       "balancer": {
         "name": "Balancer"

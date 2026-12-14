@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.0
+
+- **Entitäten wie bei Batmon benannt** (`Voltage`, `Current`, `Soc`, `Soh`,
+  `Cell Volt 1` …, `Cell Volt min/max/average/median/delta`, `Cell Index min/max`,
+  `Num_cycles`, `Charge`, `Capacity`, `Aged_capacity`, `Total_charge_throughput`,
+  `Mos_temperature`, `Uptime`; Schalter `charge`/`discharge`/`balance`;
+  Binärsensoren `battery charging`, `charge switch`, `discharge switch`,
+  `problem`). Nach der Umstellung auf den Gerätenamen `<Seriennummer> (<Pack>)`
+  (automatisch, wenn das BMS so heißt wie in Batmon, z. B. `411122C1369
+  (Diy360Ah)`) bleiben bestehende Entity-IDs und Statistiken gültig.
+- Neue Sensoren wie in Batmon: `Aged_capacity`, `Cell Volt min/max/median`,
+  `Link connects`, `Link age`, `Num_samples`
+- Gerätename ist nur noch die Geräte-ID (Seriennummer); ein eigener Name lässt
+  sich in Home Assistant vergeben und bleibt erhalten
+- Assistent-Version 2: beim Update werden alte Entitäten einmalig neu angelegt
+  (neue Namen), ein selbst vergebener Gerätename bleibt
+- `device_registry.async_get_device` (ab HA 2027.8 entfernt) ersetzt
+
 ## 0.4.6
 
 - Verbindungsaufbau mit bis zu 3 Versuchen im Abstand von 4 s: hält die

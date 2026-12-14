@@ -37,7 +37,10 @@ class JkBmsEntity(CoordinatorEntity[JkBmsCoordinator]):
         return DeviceInfo(
             identifiers={(DOMAIN, coordinator.address)},
             connections={("bluetooth", coordinator.address)},
-            name=coordinator.device_name,
+            # The device is named after its serial number only; Home Assistant
+            # lets the user rename it (no fixed name, so the registry name is
+            # used). batmon called the device "<serial> (<pack>)".
+            name=None,
             manufacturer=MANUFACTURER,
             model=info.model if info and info.model else None,
             hw_version=info.hardware_version

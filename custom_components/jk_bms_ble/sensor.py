@@ -1,8 +1,16 @@
-"""Sensor platform for the JK-BMS BLE integration."""
+"""Sensor platform for the JK-BMS BLE integration.
+
+The entity names follow the batmon-ha integration (``Voltage``, ``Soc``,
+``Cell Volt 1``, ...). Batteries that ran on batmon keep their entity ids when
+the device is called ``<serial> (<pack>)`` and the pack name matches, so
+dashboards, automations and long term statistics keep working.
+"""
 
 from __future__ import annotations
 
 import logging
+import statistics
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -17,7 +25,6 @@ from homeassistant.const import (
     EntityCategory,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
-    UnitOfEnergy,
     UnitOfPower,
     UnitOfTemperature,
 )
@@ -35,6 +42,17 @@ PARALLEL_UPDATES = 0
 DEVICE_INFO_KEYS = {"model", "hw_version", "sw_version", "serial_number"}
 
 
+def _aged_capacity(data: CellData) -> float | None:
+    """Return the effective pack capacity, derived like batmon does it."""
+    if data.nominal_capacity > 0 and data.state_of_health > 0:
+        return round(data.nominal_capacity * data.state_of_health / 100.0, 2)
+    return None
+
+
+def _median(values: tuple[float, ...]) -> float | None:
+    return round(statistics.median(values), 3) if values else None
+
+
 @dataclass(frozen=True, kw_only=True)
 class JkBmsSensorDescription(SensorEntityDescription):
     """Describe a JK BMS sensor."""
@@ -43,17 +61,22 @@ class JkBmsSensorDescription(SensorEntityDescription):
     dynamic: bool = False
 
 
+# Names as in batmon-ha (bmslib/wire/fields.py, bmslib/mqtt_util.py), so that
+# entity ids, automations and statistics of a former batmon setup stay valid.
 SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     JkBmsSensorDescription(
         key="total_voltage",
+        name="Voltage",
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         suggested_display_precision=3,
+        icon="mdi:meter-electric",
         value_fn=lambda data: data.total_voltage,
     ),
     JkBmsSensorDescription(
         key="current",
+        name="Current",
         device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
@@ -61,121 +84,99 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
         value_fn=lambda data: data.current,
     ),
     JkBmsSensorDescription(
-        key="power",
-        device_class=SensorDeviceClass.POWER,
+        key="balance_current",
+        name="Balance_current",
+        device_class=SensorDeviceClass.CURRENT,
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UnitOfPower.WATT,
-        suggested_display_precision=1,
-        value_fn=lambda data: data.power,
-    ),
-    JkBmsSensorDescription(
-        key="charging_power",
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UnitOfPower.WATT,
-        suggested_display_precision=1,
-        value_fn=lambda data: max(0, data.power),
-    ),
-    JkBmsSensorDescription(
-        key="discharging_power",
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UnitOfPower.WATT,
-        suggested_display_precision=1,
-        value_fn=lambda data: abs(data.power) if data.power < 0 else 0,
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        suggested_display_precision=3,
+        icon="mdi:scale-unbalanced",
+        value_fn=lambda data: data.balance_current,
     ),
     JkBmsSensorDescription(
         key="state_of_charge",
+        name="Soc",
         device_class=SensorDeviceClass.BATTERY,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=PERCENTAGE,
+        icon="mdi:battery",
         value_fn=lambda data: data.state_of_charge,
     ),
     JkBmsSensorDescription(
-        key="state_of_health",
+        key="power",
+        name="Power",
+        device_class=SensorDeviceClass.POWER,
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=PERCENTAGE,
-        icon="mdi:heart-pulse",
-        value_fn=lambda data: data.state_of_health,
-    ),
-    JkBmsSensorDescription(
-        key="capacity_remaining",
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement="Ah",
-        icon="mdi:battery-minus",
-        suggested_display_precision=2,
-        value_fn=lambda data: data.capacity_remaining,
-    ),
-    JkBmsSensorDescription(
-        key="capacity_nominal",
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement="Ah",
-        icon="mdi:battery",
+        native_unit_of_measurement=UnitOfPower.WATT,
         suggested_display_precision=1,
+        icon="mdi:flash",
+        value_fn=lambda data: data.power,
+    ),
+    JkBmsSensorDescription(
+        key="nominal_capacity",
+        name="Capacity",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="Ah",
+        suggested_display_precision=2,
+        icon="mdi:car-battery",
         value_fn=lambda data: data.nominal_capacity,
     ),
     JkBmsSensorDescription(
-        key="cycle_count",
+        key="aged_capacity",
+        name="Aged_capacity",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="Ah",
+        suggested_display_precision=2,
+        icon="mdi:battery-heart-variant",
+        value_fn=_aged_capacity,
+    ),
+    JkBmsSensorDescription(
+        key="state_of_health",
+        name="Soh",
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=1,
+        icon="mdi:battery-heart-variant",
+        value_fn=lambda data: data.state_of_health,
+    ),
+    JkBmsSensorDescription(
+        key="total_charging_cycle_capacity",
+        name="Total_charge_throughput",
         state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement="Ah",
+        suggested_display_precision=2,
+        icon="mdi:battery-sync",
+        value_fn=lambda data: data.total_charging_cycle_capacity,
+    ),
+    JkBmsSensorDescription(
+        key="cycle_count",
+        name="Num_cycles",
+        state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:battery-sync",
         value_fn=lambda data: data.cycle_count,
     ),
     JkBmsSensorDescription(
-        key="total_charging_cycle_capacity",
-        device_class=SensorDeviceClass.ENERGY,
-        state_class=SensorStateClass.TOTAL_INCREASING,
-        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
-        suggested_display_precision=1,
-        value_fn=lambda data: round(
-            data.total_charging_cycle_capacity * data.total_voltage / 1000.0,
-            2,
-        ),
-    ),
-    JkBmsSensorDescription(
-        key="total_runtime",
-        device_class=SensorDeviceClass.DURATION,
-        native_unit_of_measurement="s",
-        icon="mdi:timer-outline",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda data: data.total_runtime,
-    ),
-    JkBmsSensorDescription(
-        key="average_cell_voltage",
-        device_class=SensorDeviceClass.VOLTAGE,
+        key="capacity_remaining",
+        name="Charge",
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
-        suggested_display_precision=3,
-        value_fn=lambda data: data.average_cell_voltage,
-    ),
-    JkBmsSensorDescription(
-        key="delta_cell_voltage",
-        device_class=SensorDeviceClass.VOLTAGE,
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
-        suggested_display_precision=3,
-        icon="mdi:battery-unknown",
-        value_fn=lambda data: data.delta_cell_voltage,
-    ),
-    JkBmsSensorDescription(
-        key="max_voltage_cell",
-        icon="mdi:arrow-up-bold-box-outline",
-        value_fn=lambda data: data.max_voltage_cell,
-    ),
-    JkBmsSensorDescription(
-        key="min_voltage_cell",
-        icon="mdi:arrow-down-bold-box-outline",
-        value_fn=lambda data: data.min_voltage_cell,
+        native_unit_of_measurement="Ah",
+        suggested_display_precision=2,
+        icon="mdi:battery-minus",
+        value_fn=lambda data: data.capacity_remaining,
     ),
     JkBmsSensorDescription(
         key="mosfet_temperature",
+        name="Mos_temperature",
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
         suggested_display_precision=1,
+        icon="mdi:thermometer",
         value_fn=lambda data: data.mosfet_temperature,
     ),
     JkBmsSensorDescription(
         key="temperature_1",
+        name="Cell Temperature 1",
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -184,6 +185,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     ),
     JkBmsSensorDescription(
         key="temperature_2",
+        name="Cell Temperature 2",
         device_class=SensorDeviceClass.TEMPERATURE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -191,22 +193,101 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
         value_fn=lambda data: data.temperature_2,
     ),
     JkBmsSensorDescription(
-        key="balance_current",
-        device_class=SensorDeviceClass.CURRENT,
+        key="total_runtime",
+        name="Uptime",
+        device_class=SensorDeviceClass.DURATION,
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        native_unit_of_measurement="s",
+        icon="mdi:clock",
+        value_fn=lambda data: data.total_runtime,
+    ),
+    JkBmsSensorDescription(
+        key="cell_voltage_min",
+        name="Cell Volt min",
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
         suggested_display_precision=3,
-        icon="mdi:scale-balance",
-        value_fn=lambda data: data.balance_current,
+        value_fn=lambda data: min(data.cell_voltages) if data.cell_voltages else None,
+    ),
+    JkBmsSensorDescription(
+        key="cell_voltage_max",
+        name="Cell Volt max",
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        suggested_display_precision=3,
+        value_fn=lambda data: max(data.cell_voltages) if data.cell_voltages else None,
+    ),
+    JkBmsSensorDescription(
+        key="average_cell_voltage",
+        name="Cell Volt average",
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        suggested_display_precision=3,
+        value_fn=lambda data: data.average_cell_voltage,
+    ),
+    JkBmsSensorDescription(
+        key="cell_voltage_median",
+        name="Cell Volt median",
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        suggested_display_precision=3,
+        value_fn=lambda data: _median(data.cell_voltages),
+    ),
+    JkBmsSensorDescription(
+        key="delta_cell_voltage",
+        name="Cell Volt delta",
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        suggested_display_precision=3,
+        value_fn=lambda data: data.delta_cell_voltage,
+    ),
+    JkBmsSensorDescription(
+        key="min_voltage_cell",
+        name="Cell Index min",
+        icon="mdi:arrow-down-bold-box-outline",
+        value_fn=lambda data: data.min_voltage_cell,
+    ),
+    JkBmsSensorDescription(
+        key="max_voltage_cell",
+        name="Cell Index max",
+        icon="mdi:arrow-up-bold-box-outline",
+        value_fn=lambda data: data.max_voltage_cell,
+    ),
+    JkBmsSensorDescription(
+        key="charging_power",
+        name="Charging power",
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        suggested_display_precision=1,
+        entity_registry_enabled_default=False,
+        value_fn=lambda data: max(0, data.power),
+    ),
+    JkBmsSensorDescription(
+        key="discharging_power",
+        name="Discharging power",
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        suggested_display_precision=1,
+        entity_registry_enabled_default=False,
+        value_fn=lambda data: abs(data.power) if data.power < 0 else 0,
     ),
     JkBmsSensorDescription(
         key="balancer_status",
+        name="Balancer status",
         icon="mdi:seesaw",
         value_fn=lambda data: data.balancer_status,
         dynamic=True,
     ),
     JkBmsSensorDescription(
         key="faults",
+        name="Active alarms",
         icon="mdi:alert-circle-outline",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: len(data.errors) or None,
@@ -218,6 +299,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
 def _cell_voltage(index: int) -> JkBmsSensorDescription:
     return JkBmsSensorDescription(
         key=f"cell_voltage_{index + 1}",
+        name=f"Cell Volt {index + 1}",
         device_class=SensorDeviceClass.VOLTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfElectricPotential.VOLT,
@@ -231,6 +313,7 @@ def _cell_voltage(index: int) -> JkBmsSensorDescription:
 def _cell_resistance(index: int) -> JkBmsSensorDescription:
     return JkBmsSensorDescription(
         key=f"cell_resistance_{index + 1}",
+        name=f"Cell Resistance {index + 1}",
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="Ω",
         suggested_display_precision=4,
@@ -243,10 +326,46 @@ def _cell_resistance(index: int) -> JkBmsSensorDescription:
     )
 
 
-CELL_SENSORS: tuple[JkBmsSensorDescription, ...] = tuple(
-    description
-    for index in range(MAX_CELLS)
-    for description in (_cell_voltage(index), _cell_resistance(index))
+def _link_connects(coordinator: JkBmsCoordinator) -> int:
+    """Return how often the integration connected to the BMS since start."""
+    return coordinator.connect_count
+
+
+def _link_age(coordinator: JkBmsCoordinator) -> int | None:
+    """Return the age of the link in seconds (batmon: Link age)."""
+    if coordinator.last_data_at is None:
+        return None
+    return int(time.time() - coordinator.last_data_at)
+
+
+def _num_samples(coordinator: JkBmsCoordinator) -> int:
+    """Return the number of frames received since start."""
+    return coordinator.frame_count
+
+
+LINK_SENSORS: tuple[SensorEntityDescription, ...] = (
+    SensorEntityDescription(
+        key="link_connects",
+        name="Link connects",
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        icon="mdi:connection",
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SensorEntityDescription(
+        key="link_age",
+        name="Link age",
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="s",
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    SensorEntityDescription(
+        key="num_samples",
+        name="Num_samples",
+        state_class=SensorStateClass.MEASUREMENT,
+        icon="mdi:counter",
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
 )
 
 
@@ -260,6 +379,7 @@ class JkBmsSettingsSensorDescription(SensorEntityDescription):
 SETTINGS_SENSORS: tuple[JkBmsSettingsSensorDescription, ...] = (
     JkBmsSettingsSensorDescription(
         key="nominal_capacity_settings",
+        name="Configured capacity",
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement="Ah",
         icon="mdi:battery-sync",
@@ -269,12 +389,14 @@ SETTINGS_SENSORS: tuple[JkBmsSettingsSensorDescription, ...] = (
     ),
     JkBmsSettingsSensorDescription(
         key="device_model",
+        name="Model",
         icon="mdi:chip",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda settings, info: info.model if info else None,
     ),
     JkBmsSettingsSensorDescription(
         key="manufacturing_date",
+        name="Manufacturing date",
         icon="mdi:calendar-clock",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda settings, info: info.manufacturing_date if info else None,
@@ -304,6 +426,9 @@ async def async_setup_entry(
     entities.extend(
         JkBmsSensor(coordinator, entry, description)
         for description in _cell_descriptions(8)
+    )
+    entities.extend(
+        JkBmsLinkSensor(coordinator, entry, description) for description in LINK_SENSORS
     )
     entities.extend(
         JkBmsSettingsSensor(coordinator, entry, description)
@@ -354,6 +479,29 @@ class JkBmsSensor(JkBmsEntity, SensorEntity):
         if self.coordinator.data is None:
             return None
         return self.entity_description.value_fn(self.coordinator.data)
+
+
+class JkBmsLinkSensor(JkBmsEntity, SensorEntity):
+    """A value about the bluetooth link, not about the battery."""
+
+    def __init__(
+        self,
+        coordinator: JkBmsCoordinator,
+        entry: JkBmsConfigEntry,
+        description: SensorEntityDescription,
+    ) -> None:
+        """Initialize the link sensor."""
+        super().__init__(coordinator, entry, description.key)
+        self.entity_description = description
+
+    @property
+    def native_value(self) -> float | int | None:
+        """Return the current value."""
+        if self.entity_description.key == "link_age":
+            return _link_age(self.coordinator)
+        if self.entity_description.key == "num_samples":
+            return _num_samples(self.coordinator)
+        return _link_connects(self.coordinator)
 
 
 class JkBmsSettingsSensor(JkBmsEntity, SensorEntity):

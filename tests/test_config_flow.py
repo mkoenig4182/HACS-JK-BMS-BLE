@@ -242,7 +242,7 @@ class MockConfigEntries(dict):
 async def test_bluetooth_discovery_duplicate(hass: HomeAssistant) -> None:
     """A known device does not start a second flow."""
     entry = config_entries.ConfigEntry(
-        version=1,
+        version=2,
         minor_version=1,
         domain=DOMAIN,
         title="JK_B2A8S20P",

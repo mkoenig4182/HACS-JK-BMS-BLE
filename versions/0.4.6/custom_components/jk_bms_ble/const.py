@@ -1,0 +1,48 @@
+"""Constants for the JK-BMS BLE integration."""
+
+from __future__ import annotations
+
+from typing import Final
+
+DOMAIN: Final = "jk_bms_ble"
+
+CONF_MODE: Final = "mode"
+CONF_PASSWORD: Final = "password"
+CONF_ADAPTER: Final = "adapter"
+CONF_INTERVAL: Final = "interval"
+CONF_ADDRESS: Final = "address"
+CONF_MARK_OFFLINE: Final = "mark_offline"
+CONF_OFFLINE_AFTER: Final = "offline_after"
+
+MODE_PERSISTENT: Final = "persistent"
+MODE_INTERVAL: Final = "interval"
+
+DEFAULT_MODE: Final = MODE_PERSISTENT
+DEFAULT_INTERVAL: Final = 60
+MIN_INTERVAL: Final = 10
+MAX_INTERVAL: Final = 3600
+
+# Availability: mark the entities unavailable without data.
+DEFAULT_MARK_OFFLINE: Final = True
+DEFAULT_OFFLINE_AFTER: Final = 5
+MIN_OFFLINE_AFTER: Final = 1
+MAX_OFFLINE_AFTER: Final = 120
+
+# Connection handling.
+CONNECT_TIMEOUT: Final = 20.0
+HANDSHAKE_TIMEOUT: Final = 20.0
+# Without a valid frame for this long the link is considered dead.
+STALE_TIMEOUT_PERSISTENT: Final = 90.0
+STALE_TIMEOUT_INTERVAL: Final = 45.0
+RETRY_DELAY: Final = 15.0
+MAX_RETRY_DELAY: Final = 300.0
+# A write is confirmed by the next settings frame.
+WRITE_CONFIRM_TIMEOUT: Final = 20.0
+# Without an acknowledgement of the first command the BMS/app pair is stuck.
+GREETING_TIMEOUT: Final = 5.0
+# Extra time to read the password from the identification frame.
+PASSWORD_CHECK_TIMEOUT: Final = 20.0
+
+MANUFACTURER: Final = "JK BMS (Jikong)"
+# Advertised names of JK BMS units start with these prefixes ("JK_B2A8S20P").
+MANUFACTURER_KEYS: Final = ("JK_", "JK-")

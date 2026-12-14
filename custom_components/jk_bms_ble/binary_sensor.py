@@ -29,25 +29,30 @@ class JkBmsBinarySensorDescription(BinarySensorEntityDescription):
 
 
 BINARY_SENSORS: tuple[JkBmsBinarySensorDescription, ...] = (
+    # Names as in batmon-ha, so the entity ids stay the same.
     JkBmsBinarySensorDescription(
         key="charging",
+        name="battery charging",
         device_class=BinarySensorDeviceClass.BATTERY_CHARGING,
         value_fn=lambda data: data.charging,
     ),
     JkBmsBinarySensorDescription(
         key="discharging",
+        name="discharging",
         device_class=BinarySensorDeviceClass.POWER,
         icon="mdi:battery-arrow-down",
         value_fn=lambda data: data.discharging,
     ),
     JkBmsBinarySensorDescription(
         key="balancing",
+        name="balancing",
         device_class=BinarySensorDeviceClass.RUNNING,
         icon="mdi:scale-balance",
         value_fn=lambda data: data.balancing,
     ),
     JkBmsBinarySensorDescription(
         key="charging_mosfet",
+        name="charge switch",
         device_class=BinarySensorDeviceClass.POWER,
         icon="mdi:switch",
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -55,6 +60,7 @@ BINARY_SENSORS: tuple[JkBmsBinarySensorDescription, ...] = (
     ),
     JkBmsBinarySensorDescription(
         key="discharging_mosfet",
+        name="discharge switch",
         device_class=BinarySensorDeviceClass.POWER,
         icon="mdi:switch",
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -62,6 +68,7 @@ BINARY_SENSORS: tuple[JkBmsBinarySensorDescription, ...] = (
     ),
     JkBmsBinarySensorDescription(
         key="fault",
+        name="problem",
         device_class=BinarySensorDeviceClass.PROBLEM,
         value_fn=lambda data: bool(data.errors),
     ),

@@ -5,11 +5,14 @@ from __future__ import annotations
 import logging
 from functools import partial
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import format_mac
 
+from .const import DOMAIN
 from .coordinator import JkBmsConfigEntry, JkBmsCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -24,6 +27,7 @@ PLATFORMS: list[Platform] = [
 async def async_setup_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> bool:
     """Set up a JK BMS from a config entry."""
     address = format_mac(entry.data[CONF_ADDRESS])
+    # The entry title is the serial number once the BMS answered.
     coordinator = JkBmsCoordinator(hass, entry, address, entry.title)
     entry.runtime_data = coordinator
     # Update the device registry with model, versions and serial number once
@@ -48,6 +52,30 @@ async def async_unload_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> bo
     return unload_ok
 
 
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Prepare the entities of an older version for the batmon names."""
+    if entry.version > 2:
+        return False
+    if entry.version == 1:
+        # The entity names changed once (batmon compatible names). Entities keep
+        # the id they already have, so the old ones are dropped and created anew
+        # with the new names. No stored state is lost, statistics keep their
+        # values under the old id.
+        registry = er.async_get(hass)
+        for item in er.async_entries_for_config_entry(registry, entry.entry_id):
+            registry.async_remove(item.entity_id)
+        device_registry = dr.async_get(hass)
+        for device in device_registry.devices.get_devices_for_config_entry_id(
+            entry.entry_id
+        ):
+            # No fixed device name any more: the serial number (or the user's
+            # own name) is used.
+            if device.name_by_user is None:
+                device_registry.async_update_device(device.id, name=None)
+        hass.config_entries.async_update_entry(entry, version=2)
+    return True
+
+
 async def _async_update_listener(
     hass: HomeAssistant,
     entry: JkBmsConfigEntry,
@@ -65,8 +93,18 @@ def _async_update_device(
     if info is None:
         return
     device_registry = dr.async_get(hass)
-    device = device_registry.async_get_device(
-        connections={("bluetooth", coordinator.address)}
+    # Only the devices of this entry are searched: identifiers and connections
+    # are not unique across entries any more (old batmon devices carry the same
+    # bluetooth address in their identifiers).
+    device = next(
+        (
+            item
+            for item in device_registry.devices.get_devices_for_config_entry_id(
+                entry.entry_id
+            )
+            if (DOMAIN, coordinator.address) in item.identifiers
+        ),
+        None,
     )
     if device is None:
         return

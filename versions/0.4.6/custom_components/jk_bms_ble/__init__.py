@@ -1,0 +1,121 @@
+"""The JK-BMS BLE integration."""
+
+from __future__ import annotations
+
+import logging
+from functools import partial
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_ADDRESS, Platform
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.device_registry import format_mac
+
+from .const import DOMAIN
+from .coordinator import JkBmsConfigEntry, JkBmsCoordinator
+
+_LOGGER = logging.getLogger(__name__)
+
+PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> bool:
+    """Set up a JK BMS from a config entry."""
+    address = format_mac(entry.data[CONF_ADDRESS])
+    # The entry title is the serial number once the BMS answered.
+    coordinator = JkBmsCoordinator(hass, entry, address, entry.title)
+    entry.runtime_data = coordinator
+    # Update the device registry with model, versions and serial number once
+    # the identification frame arrived.
+    entry.async_on_unload(
+        coordinator.async_add_info_listener(
+            partial(_async_update_device, hass, entry, coordinator)
+        )
+    )
+    await coordinator.async_start()
+    _async_update_device(hass, entry, coordinator)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> bool:
+    """Unload a config entry."""
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unload_ok:
+        await entry.runtime_data.async_stop()
+    return unload_ok
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Prepare the entities of an older version for the batmon names."""
+    if entry.version > 2:
+        return False
+    if entry.version == 1:
+        # The entity names changed once (batmon compatible names). Entities keep
+        # the id they already have, so the old ones are dropped and created anew
+        # with the new names. No stored state is lost, statistics keep their
+        # values under the old id.
+        registry = er.async_get(hass)
+        for item in er.async_entries_for_config_entry(registry, entry.entry_id):
+            registry.async_remove(item.entity_id)
+        device_registry = dr.async_get(hass)
+        for device in device_registry.devices.get_devices_for_config_entry_id(
+            entry.entry_id
+        ):
+            # No fixed device name any more: the serial number (or the user's
+            # own name) is used.
+            if device.name_by_user is None:
+                device_registry.async_update_device(device.id, name=None)
+        hass.config_entries.async_update_entry(entry, version=2)
+    return True
+
+
+async def _async_update_listener(
+    hass: HomeAssistant,
+    entry: JkBmsConfigEntry,
+) -> None:
+    """Reload the entry when the options changed."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+@callback
+def _async_update_device(
+    hass: HomeAssistant, entry: JkBmsConfigEntry, coordinator: JkBmsCoordinator
+) -> None:
+    """Store the identification of the BMS in the device registry."""
+    info = coordinator.device_info
+    if info is None:
+        return
+    device_registry = dr.async_get(hass)
+    # Only the devices of this entry are searched: identifiers and connections
+    # are not unique across entries any more (old batmon devices carry the same
+    # bluetooth address in their identifiers).
+    device = next(
+        (
+            item
+            for item in device_registry.devices.get_devices_for_config_entry_id(
+                entry.entry_id
+            )
+            if (DOMAIN, coordinator.address) in item.identifiers
+        ),
+        None,
+    )
+    if device is None:
+        return
+    changes: dict[str, str] = {}
+    if info.model and device.model != info.model:
+        changes["model"] = info.model
+    if info.hardware_version and device.hw_version != info.hardware_version:
+        changes["hw_version"] = info.hardware_version
+    if info.software_version and device.sw_version != info.software_version:
+        changes["sw_version"] = info.software_version
+    if info.serial_number and device.serial_number != info.serial_number:
+        changes["serial_number"] = info.serial_number
+    if changes:
+        device_registry.async_update_device(device.id, **changes)
