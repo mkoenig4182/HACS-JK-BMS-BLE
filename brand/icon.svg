@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <title>JK BMS</title>
+  <rect x="2" y="7" width="17" height="10" rx="2" fill="none" stroke="#03a9f4" stroke-width="1.8"/>
+  <rect x="19.5" y="10" width="2.5" height="4" rx="0.8" fill="#03a9f4"/>
+  <path d="M12.6 8.8 9.2 13h2.4l-.9 2.9 3.6-4.4h-2.4z" fill="#4caf50"/>
+</svg>

@@ -1,0 +1,105 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "JK BMS (BLE)",
+        "description": "Select the BMS to set up. While Home Assistant is connected, the JK app cannot connect.",
+        "data": {
+          "address": "Device"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "JK BMS discovered",
+        "description": "Set up **{name}** ({address})?\n\nModel: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerial: {serial_number}"
+      }
+    },
+    "abort": {
+      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
+      "no_devices_found": "No BLE devices found. Make sure the BMS is in range and the JK app is disconnected.",
+      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]"
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the BMS. Close the JK app and make sure the device is in range.",
+      "device_not_found": "The BMS is currently not visible over Bluetooth.",
+      "timeout": "The BMS did not answer. Close the JK app and try again.",
+      "not_a_jk_bms": "The device did not answer with a JK BMS identification frame."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Connection",
+        "description": "**Permanent connection**: live data, but the JK app cannot connect while Home Assistant is connected.\n\n**Interval**: Home Assistant connects, reads one frame and disconnects. The JK app stays usable.",
+        "data": {
+          "mode": "Mode",
+          "interval": "Interval (interval mode only)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "total_voltage": { "name": "Total voltage" },
+      "current": { "name": "Current" },
+      "power": { "name": "Power" },
+      "charging_power": { "name": "Charging power" },
+      "discharging_power": { "name": "Discharging power" },
+      "state_of_charge": { "name": "State of charge" },
+      "state_of_health": { "name": "State of health" },
+      "capacity_remaining": { "name": "Remaining capacity" },
+      "capacity_nominal": { "name": "Nominal capacity" },
+      "cycle_count": { "name": "Cycle count" },
+      "total_charging_cycle_capacity": { "name": "Charged energy" },
+      "total_runtime": { "name": "Total runtime" },
+      "average_cell_voltage": { "name": "Average cell voltage" },
+      "delta_cell_voltage": { "name": "Delta cell voltage" },
+      "max_voltage_cell": { "name": "Highest cell" },
+      "min_voltage_cell": { "name": "Lowest cell" },
+      "mosfet_temperature": { "name": "MOSFET temperature" },
+      "temperature_1": { "name": "Cell temperature 1" },
+      "temperature_2": { "name": "Cell temperature 2" },
+      "balance_current": { "name": "Balance current" },
+      "balancer_status": {
+        "name": "Balancer status",
+        "state": {
+          "0": "Off",
+          "1": "Charging balance",
+          "2": "Discharging balance"
+        }
+      },
+      "faults": { "name": "Active alarms" },
+      "nominal_capacity_settings": { "name": "Configured capacity" },
+      "device_model": { "name": "Model" },
+      "manufacturing_date": { "name": "Manufacturing date" },
+      "cell_voltage_1": { "name": "Cell 1 voltage" },
+      "cell_voltage_2": { "name": "Cell 2 voltage" },
+      "cell_voltage_3": { "name": "Cell 3 voltage" },
+      "cell_voltage_4": { "name": "Cell 4 voltage" },
+      "cell_voltage_5": { "name": "Cell 5 voltage" },
+      "cell_voltage_6": { "name": "Cell 6 voltage" },
+      "cell_voltage_7": { "name": "Cell 7 voltage" },
+      "cell_voltage_8": { "name": "Cell 8 voltage" },
+      "cell_resistance_1": { "name": "Cell 1 resistance" },
+      "cell_resistance_2": { "name": "Cell 2 resistance" },
+      "cell_resistance_3": { "name": "Cell 3 resistance" },
+      "cell_resistance_4": { "name": "Cell 4 resistance" },
+      "cell_resistance_5": { "name": "Cell 5 resistance" },
+      "cell_resistance_6": { "name": "Cell 6 resistance" },
+      "cell_resistance_7": { "name": "Cell 7 resistance" },
+      "cell_resistance_8": { "name": "Cell 8 resistance" }
+    },
+    "binary_sensor": {
+      "charging": { "name": "Charging" },
+      "discharging": { "name": "Discharging" },
+      "balancing": { "name": "Balancing" },
+      "charging_mosfet": { "name": "Charging MOSFET" },
+      "discharging_mosfet": { "name": "Discharging MOSFET" },
+      "fault": { "name": "Alarm" }
+    },
+    "switch": {
+      "charging_mosfet": { "name": "Charging MOSFET" },
+      "discharging_mosfet": { "name": "Discharging MOSFET" },
+      "balancer": { "name": "Balancer" }
+    }
+  }
+}

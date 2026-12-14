@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.0
+
+Erste Version.
+
+- Automatische Bluetooth-Erkennung von JK BMS (`JK_*`, `JK-*`) inklusive
+  Bestätigungsdialog mit Modell, Hardware, Firmware und Seriennummer
+- Manuelle Einrichtung über die Liste der Bluetooth-Geräte, wenn das BMS umbenannt wurde
+- Eigener JK02-32S-Decoder (Frames 0x01/0x02/0x03, Checksummenprüfung, Reassembly)
+- Dauerverbindung und Intervall-Modus (Standard 60 s) umschaltbar
+- Sensoren für Zellspannungen, Ströme, Leistung, SOC, SOH, Kapazitäten, Zyklen,
+  Temperaturen, Balancer und Alarme
+- Binärsensoren für Laden, Entladen, Balancing, MOSFETs und Alarm
+- Schalter für Lade-MOSFET, Entlade-MOSFET und Balancer mit Bestätigung durch das BMS
+- Diagnose-Download mit Rohframe für die Fehlersuche
