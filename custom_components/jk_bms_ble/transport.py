@@ -31,6 +31,7 @@ from .protocol import (
     decode_device_info,
     decode_settings,
     frame_type,
+    normalize_password,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -225,12 +226,18 @@ class ProbeTransport(JkBmsTransport):
         """Initialize and capture the device info frame."""
         super().__init__()
         self.password = password
+        self.password_matches: bool | None = None
         self.device_info: DeviceInfo | None = None
         self._done = asyncio.Event()
         self.on_device_info = self._store_device_info
 
     def _store_device_info(self, info: DeviceInfo) -> None:
         self.device_info = info
+        self.password_matches: bool | None = None
+        if self.password and info.settings_password:
+            self.password_matches = normalize_password(self.password) == (
+                info.settings_password
+            )
         self._done.set()
 
     async def async_probe(

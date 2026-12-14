@@ -37,6 +37,7 @@ from .const import (
     DOMAIN,
     HANDSHAKE_TIMEOUT,
     MANUFACTURER_KEYS,
+    PASSWORD_CHECK_TIMEOUT,
 )
 from .options_flow import JkBmsOptionsFlow
 from .protocol import DeviceInfo
@@ -49,6 +50,10 @@ ADAPTER_SOURCE_SUFFIX = "_adapter"
 
 class NothingDiscoveredError(Exception):
     """No bluetooth device could be selected."""
+
+
+class InvalidAdapterError(ValueError):
+    """The submitted adapter is not one of the offered options."""
 
 
 def looks_like_jk_bms(name: str | None) -> bool:
@@ -69,6 +74,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._advertised_name: str | None = None
         self._device_info: DeviceInfo | None = None
         self._probe_error: str | None = None
+        self._password_wrong = False
         self._discovered: dict[str, BluetoothServiceInfoBleak] = {}
 
     # -------------------------------------------------------------- discovery ---
@@ -88,6 +94,16 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         }
         self._device_info = await self._async_probe()
         return await self.async_step_bluetooth_confirm()
+
+    @callback
+    def async_on_form_change(self, field: str, value: Any) -> None:
+        """Store stream updates of the dialog (new HA frontend)."""
+        if field != CONF_PASSWORD:
+            return
+        password = str(value or "").strip()
+        if password != self._password:
+            self._password = password
+            self._device_info = None
 
     async def async_step_bluetooth_confirm(
         self, user_input: dict[str, Any] | None = None
@@ -111,11 +127,14 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
                     errors["base"] = self._probe_error or "cannot_connect"
                 else:
                     return self._async_create_entry()
-        return self.async_show_form(
-            step_id="bluetooth_confirm",
-            description_placeholders=self._placeholders(),
-            data_schema=self._form_schema(self._address, self._password),
-            errors=errors or ({"base": self._probe_error} if self._probe_error else {}),
+        if self._password_wrong:
+            errors = errors or {}
+            errors["base"] = "invalid_password"
+            self._password_wrong = False
+        return self._async_show_form(
+            "bluetooth_confirm",
+            errors or ({"base": self._probe_error} if self._probe_error else {}),
+            self._placeholders(),
         )
 
     # ----------------------------------------------------------------- manual ---
@@ -128,6 +147,12 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             address = format_mac(str(user_input.get(CONF_ADDRESS) or "").strip())
             password = str(user_input.get(CONF_PASSWORD) or "").strip()
             adapter = str(user_input.get(CONF_ADAPTER) or "")
+            if (
+                adapter
+                and self._adapter_options
+                and not _is_option(adapter, self._adapter_options)
+            ):
+                adapter = ""
             await self.async_set_unique_id(address)
             self._abort_if_unique_id_configured()
             self._address = address
@@ -141,17 +166,53 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
                 if self._device_info is not None:
                     return self._async_create_entry()
                 errors["base"] = self._probe_error or "cannot_connect"
-        if not self._async_collect_devices():
+        self._async_collect_devices()
+        if self._password_wrong:
+            errors = errors or {}
+            errors["base"] = "invalid_password"
+            self._password_wrong = False
+        return self._async_show_form("user", errors)
+
+    @callback
+    def _async_show_form(
+        self,
+        step_id: str,
+        errors: dict[str, str],
+        placeholders: dict[str, str] | None = None,
+    ) -> ConfigFlowResult:
+        """Show the dialog with the current values and stream updates."""
+        try:
+            schema = self._build_schema(self._address, self._password)
+        except NothingDiscoveredError:
             return self.async_abort(reason="no_devices_found")
         return self.async_show_form(
-            step_id="user",
-            data_schema=self._form_schema(self._address, self._password),
+            step_id=step_id,
+            data_schema=schema,
             errors=errors,
+            description_placeholders=placeholders,
         )
 
     # ------------------------------------------------------------------- form ---
-    def _form_schema(self, selected: str | None, password: str) -> probatio.Schema:
-        """Build the form with device, adapter and password."""
+    @callback
+    def async_set_device(self, address: str) -> None:
+        """Remember the device the user selected in the form."""
+        address = format_mac(address.strip())
+        if address == self._address:
+            return
+        self._address = address
+        self._device_info = None
+        self._probe_error = None
+        info = self._discovered.get(address)
+        if info is not None:
+            self._adapter = info.source
+
+    @callback
+    def async_set_password(self, password: str) -> None:
+        """Remember the password the user entered in the form."""
+        self._password = password.strip()
+
+    def _build_schema(self, selected: str | None, password: str) -> probatio.Schema:
+        """Build the form fields with device, adapter and password."""
         self._async_collect_devices()
         devices = sorted(
             self._discovered.values(),
@@ -161,6 +222,8 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             ),
         )
         schema: dict[Any, Any] = {}
+        if not devices and not selected:
+            raise NothingDiscoveredError
         if devices:
             schema[probatio.Required(CONF_ADDRESS)] = _select(
                 [
@@ -172,9 +235,11 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
                 ],
                 selected,
             )
-        adapters = self._async_adapter_options(selected)
-        if adapters:
-            schema[probatio.Optional(CONF_ADAPTER)] = _select(adapters, self._adapter)
+        self._adapter_options = self._async_adapter_options(selected)
+        if self._adapter_options:
+            schema[probatio.Optional(CONF_ADAPTER)] = _select(
+                self._adapter_options, self._adapter
+            )
         if password:
             schema[probatio.Optional(CONF_PASSWORD, default=password)] = TextSelector(
                 TextSelectorConfig(type=TextSelectorType.PASSWORD)
@@ -291,10 +356,13 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             self._probe_error = "device_not_visible"
             return None
         transport = ProbeTransport(self._password or None)
+        timeout = HANDSHAKE_TIMEOUT + (
+            PASSWORD_CHECK_TIMEOUT if transport.password else 0
+        )
         try:
             await asyncio.wait_for(
                 transport.async_probe(self.hass, ble_device, self._advertised_name),
-                HANDSHAKE_TIMEOUT,
+                timeout,
             )
         except TimeoutError:
             self._probe_error = "timeout"
@@ -303,6 +371,8 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             self._probe_error = "cannot_connect"
         finally:
             await transport.async_disconnect()
+        if transport.password_matches is False:
+            self._password_wrong = True
         return transport.device_info
 
     @staticmethod
@@ -310,6 +380,11 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(config_entry: ConfigEntry) -> JkBmsOptionsFlow:
         """Return the options flow."""
         return JkBmsOptionsFlow(config_entry)
+
+
+def _is_option(value: str, options: list[tuple[str, str]]) -> bool:
+    """Return True if the value is one of the select options."""
+    return any(value == option for option, _label in options)
 
 
 def _select(pairs: list[tuple[str, str]], selected: str | None) -> SelectSelector:

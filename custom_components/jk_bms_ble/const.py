@@ -32,6 +32,8 @@ MAX_RETRY_DELAY: Final = 300.0
 WRITE_CONFIRM_TIMEOUT: Final = 20.0
 # Without an acknowledgement of the first command the BMS/app pair is stuck.
 GREETING_TIMEOUT: Final = 5.0
+# Extra time to read the password from the identification frame.
+PASSWORD_CHECK_TIMEOUT: Final = 20.0
 
 MANUFACTURER: Final = "JK BMS (Jikong)"
 # Advertised names of JK BMS units start with these prefixes ("JK_B2A8S20P").

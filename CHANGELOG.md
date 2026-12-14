@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.3
+
+- Einrichtungsdialog mit den Feldwerten in der Antwort (Anzeige der aktuellen
+  Auswahl in neuen Frontends), Auswahl wird beim erneuten Absenden übernommen
+- Adapter wird nur akzeptiert, wenn er in der Liste steht; ein Gerät, das nur
+  passiv gesehen wurde, übernimmt beim Auswählen seinen Scanner als Adapter
+- `async_on_form_change` für Stream-Updates: Passwort wird schon beim Tippen
+  übernommen, ohne die Geräteauswahl zu verwerfen
+- Der Absturz (leere Antwort `type: null`) bei nicht passender Adapterauswahl ist
+  behoben; ohne Geräte gibt es ein Textfeld statt eines Fehlers
+- Das Passwort wird beim Verbinden mit dem im BMS gespeicherten verglichen und
+  im Dialog als Hinweis gemeldet, es blockiert die Einrichtung aber nicht
+
 ## 0.2.2
 
 - Adapterauswahl zeigt jetzt **alle** Adapter und Proxys der Installation, der

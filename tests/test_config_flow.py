@@ -138,20 +138,25 @@ def _probe_success(info: DeviceInfo | None = DEVICE_INFO) -> Iterator[FakeProbe]
         yield transport
 
 
+def _fields(schema) -> dict[str, object]:
+    """Return the fields of a form schema by name."""
+    return {
+        str(key).removeprefix("Optional('").split("'")[0]: value
+        for key, value in schema.schema.items()
+    }
+
+
 def _field_names(schema) -> list[str]:
-    """Return the field names of a schema."""
-    return [str(key).removeprefix("Optional('").split("'")[0] for key in schema.schema]
+    """Return the field names of a form schema."""
+    return list(_fields(schema))
 
 
 def _options(schema, field: str) -> list[str]:
     """Return the option values of a select field."""
-    for key, value in schema.schema.items():
-        if field in str(key):
-            return [
-                option if isinstance(option, str) else option["value"]
-                for option in value.config["options"]
-            ]
-    return []
+    selector = _fields(schema).get(field)
+    if selector is None:
+        return []
+    return [option["value"] for option in selector.config["options"]]
 
 
 async def test_bluetooth_discovery(hass: HomeAssistant) -> None:
@@ -361,20 +366,11 @@ async def test_adapter_options_and_labels(hass: HomeAssistant) -> None:
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
     assert result["type"] is FlowResultType.FORM
-    adapter_field = next(
-        field
-        for field in result["data_schema"].schema.items()
-        if CONF_ADAPTER in str(field[0])
-    )[1]
-    options = adapter_field.config["options"]
+    fields = _fields(result["data_schema"])
+    options = fields[CONF_ADAPTER].config["options"]
     assert [option["value"] for option in options] == [LOCAL_SOURCE, PROXY_SOURCE]
     assert "Bluetooth-Proxy" in options[1]["label"]
-    address_field = next(
-        field
-        for field in result["data_schema"].schema.items()
-        if CONF_ADDRESS in str(field[0])
-    )[1]
-    assert address_field.config["options"][0]["label"].startswith("JK_B2A8S20P")
+    assert fields[CONF_ADDRESS].config["options"][0]["label"].startswith("JK_B2A8S20P")
 
 
 async def test_user_probe_fails(hass: HomeAssistant) -> None:
