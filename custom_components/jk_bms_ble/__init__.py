@@ -68,10 +68,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         for device in device_registry.devices.get_devices_for_config_entry_id(
             entry.entry_id
         ):
-            # No fixed device name any more: the serial number (or the user's
-            # own name) is used.
-            if device.name_by_user is None:
-                device_registry.async_update_device(device.id, name=None)
+            # The device is named after its serial number now; an unnamed or
+            # old named device gets the serial, a name of the user stays.
+            if device.name_by_user is None and device.serial_number:
+                device_registry.async_update_device(
+                    device.id, name=device.serial_number
+                )
         hass.config_entries.async_update_entry(entry, version=2)
     return True
 

@@ -212,9 +212,8 @@ async def test_device_is_linked_to_the_mac(
     device = devices[0]
     assert device.model == "JK_B2A8S20P"
     assert device.sw_version == "11.48"
-    # No fixed name: Home Assistant names the device by its serial number and
-    # keeps the name the user gave it.
-    assert device.name is None
+    # The device is named after its serial number.
+    assert device.name == "SN0001"
     assert device.serial_number == "SN0001"
 
 
@@ -439,7 +438,8 @@ async def test_migration_drops_old_entities_and_keeps_user_name(
     assert await async_migrate_entry(hass, entry) is True
     assert entry.version == 2
     assert er.async_entries_for_config_entry(entity_registry, entry.entry_id) == []
-    assert device_registry.async_get(device.id).name is None
+    # The migration keeps the name without a serial known (set by the entry).
+    assert device_registry.async_get(device.id).name_by_user is None
 
 
 async def test_migration_keeps_the_name_of_the_user(

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1
+
+- Gerät heißt jetzt mit der Seriennummer (nicht mehr unbenannt), ein selbst
+  vergebener Name bleibt
+- Lokaler Adapter wird wieder als `Bluetooth` erkannt: Home Assistant 2026.12
+  speichert die Adapterdaten nicht mehr im Eintrag, der Name `hci0 (MAC)` und
+  die Bluetooth-Verbindung des Geräts werden ausgewertet
+
 ## 0.5.0
 
 - **Entitäten wie bei Batmon benannt** (`Voltage`, `Current`, `Soc`, `Soh`,

@@ -60,6 +60,7 @@ ADAPTER_SOURCE_SUFFIX = "_adapter"
 JK_SERVICE_UUID = "0000ffe0-0000-1000-8000-00805f9b34fb"
 _HCI = re.compile(r"hci\d+")
 _MAC = re.compile(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", re.IGNORECASE)
+_MAC_IN_TEXT = re.compile(r"[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}")
 DOMAIN_BLUETOOTH = "bluetooth"
 # Sleepy BMS units need an active scan to show up again.
 _WAIT_FOR_ADVERTISEMENT = 25.0
@@ -331,18 +332,25 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         for entry in self._async_current_entries():
             if entry.domain != DOMAIN_BLUETOOTH:
                 continue
-            address = str(entry.data.get(CONF_ADDRESS, ""))
-            if not address:
-                continue
-            sources.add(f"hci{entry.data.get('hci', 0)}")
-            sources.add(str(entry.unique_id or address))
-            # Adapters carry the MAC of the radio, proxies only the ESPHost MAC.
+            # 2026.12 stores nothing in entry.data any more; the name of the
+            # device ("hci0 (A8:A0:92:DE:CD:66)") and its bluetooth connection
+            # carry the adapter name and the MAC of the radio.
+            name = str(entry.title or "")
+            if match := re.search(r"hci\d+", name):
+                sources.add(match.group())
+            if entry.unique_id:
+                sources.add(str(entry.unique_id))
             devices = registry.devices.get_devices_for_config_entry_id(entry.entry_id)
             for device in devices:
                 for connection in device.connections:
                     if connection[0] == CONNECTION_BLUETOOTH:
                         sources.add(connection[1])
                         sources.add(f"{connection[1]}_adapter")
+                # Proxies have no bluetooth connection, but MAC in the name.
+                if device.name and (label_mac := _MAC_IN_TEXT.search(device.name)):
+                    sources.add(label_mac.group())
+                    if hci := re.search(r"hci\d+", device.name):
+                        sources.add(hci.group())
         return sorted(sources)
 
     def _async_adapter_options(self, address: str | None) -> list[tuple[str, str]]:

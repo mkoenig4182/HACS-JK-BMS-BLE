@@ -14,10 +14,11 @@ from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import format_mac
 
 from custom_components.jk_bms_ble import config_flow
-from custom_components.jk_bms_ble.config_flow import looks_like_jk_bms
+from custom_components.jk_bms_ble.config_flow import JkBmsConfigFlow, looks_like_jk_bms
 from custom_components.jk_bms_ble.const import CONF_ADAPTER, CONF_PASSWORD, DOMAIN
 from custom_components.jk_bms_ble.protocol import DeviceInfo
 from custom_components.jk_bms_ble.transport import ProbeTransport
@@ -626,3 +627,31 @@ async def test_upper_case_advertisement_is_found(hass: HomeAssistant) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY, result
     assert "C8:47:80:2A:3B:51" in seen
     assert probe.connected_to == "C8:47:80:2A:3B:51"
+
+
+async def test_adapter_label_without_entry_data(hass: HomeAssistant) -> None:
+    """2026.12 keeps the adapter in the device name, not in entry.data."""
+    bluetooth_entry = config_entries.ConfigEntry(
+        version=1,
+        minor_version=1,
+        domain="bluetooth",
+        title="Realtek Bluetooth Radio (A8:A0:92:DE:CD:66)",
+        data={},
+        source=config_entries.SOURCE_INTEGRATION_DISCOVERY,
+        unique_id=None,
+        discovery_keys={},
+        options={},
+        subentries_data={},
+    )
+    hass.config_entries._entries[bluetooth_entry.entry_id] = bluetooth_entry
+    device_registry = dr.async_get(hass)
+    device_registry.async_get_or_create(
+        config_entry_id=bluetooth_entry.entry_id,
+        connections={("bluetooth", "A8:A0:92:DE:CD:66")},
+        name="hci0 (A8:A0:92:DE:CD:66)",
+    )
+    flow = JkBmsConfigFlow()
+    flow.hass = hass
+    sources = flow._local_adapter_sources()
+    assert "A8:A0:92:DE:CD:66" in sources
+    assert "hci0" in sources
