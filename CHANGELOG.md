@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.5
+
+- **Höchstens 5 Verbindungsversuche**, danach bleibt die Integration ruhig, bis
+  sie neu geladen wird (Optionen geändert oder Home Assistant neu gestartet).
+  Jedes Verbinden lässt das BMS piepen – kein Dauer-Piepen mehr.
+- Kein stilles Wiederholen mehr im Transport: jeder Anlauf ist ein Versuch und
+  pulsiert nicht im Hintergrund
+
 ## 0.5.4
 
 - Kommandos an das BMS werden jetzt mit Antwort-Erwartung geschrieben (fällt bei

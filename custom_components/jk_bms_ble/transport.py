@@ -38,11 +38,11 @@ _LOGGER = logging.getLogger(__name__)
 
 # The BMS answers every command with this frame type.
 ACK_TIMEOUT: Final = 5.0
-# Connection attempts per link, with a pause in between.
-CONNECT_ATTEMPTS: Final = 3
+# Exactly one connection per call: every attempt makes the BMS beep, so the
+# coordinator decides how often it is tried.
+CONNECT_ATTEMPTS: Final = 1
 CONNECT_RETRY_DELAY: Final = 4.0
-# Attempts of the retry helper per outer attempt.
-CONNECT_MAX_ATTEMPTS: Final = 3
+CONNECT_MAX_ATTEMPTS: Final = 1
 
 
 def _uuid_matches(uuid: str, expected: str) -> bool:
@@ -99,9 +99,9 @@ class JkBmsTransport:
     ) -> None:
         """Connect, subscribe to the data characteristic and start the stream.
 
-        ``refresh_device`` supplies a fresh advertisement for the next retry
-        (the address may have been resolved to a scanner that is out of
-        reach while another one still hears the BMS).
+        ``refresh_device`` is kept for the coordinator but not used for retries:
+        every connection makes the BMS beep, so there is exactly one attempt per
+        call.
         """
         if self.connected:
             return
@@ -120,7 +120,6 @@ class JkBmsTransport:
                     max_attempts=CONNECT_MAX_ATTEMPTS,
                     disconnected_callback=disconnected_callback,
                     use_services_cache=True,
-                    ble_device_callback=refresh_device,
                     timeout=CONNECT_TIMEOUT,
                 )
                 break

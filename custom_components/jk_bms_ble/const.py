@@ -36,6 +36,10 @@ STALE_TIMEOUT_PERSISTENT: Final = 90.0
 STALE_TIMEOUT_INTERVAL: Final = 45.0
 RETRY_DELAY: Final = 15.0
 MAX_RETRY_DELAY: Final = 300.0
+# After this many failed links the integration stops connecting until it is
+# reloaded (options changed, Home Assistant restarted): every attempt makes the
+# BMS beep.
+MAX_CONNECT_ATTEMPTS: Final = 5
 # A write is confirmed by the next settings frame.
 WRITE_CONFIRM_TIMEOUT: Final = 20.0
 # Without an acknowledgement of the first command the BMS/app pair is stuck.

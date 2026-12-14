@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+from unittest.mock import MagicMock, patch
+
 from custom_components.jk_bms_ble import bt, protocol
 from custom_components.jk_bms_ble.const import (
     CONF_OFFLINE_AFTER,
+    MAX_CONNECT_ATTEMPTS,
     MODE_INTERVAL,
     MODE_PERSISTENT,
 )
@@ -106,3 +110,47 @@ def test_address_spellings_cover_upper_and_lower_case() -> None:
         "C8:47:80:2A:3B:51",
         "c8:47:80:2a:3b:51",
     ]
+
+
+
+async def _no_sleep(_delay: float) -> None:
+    """Skip the backoff between the attempts."""
+
+
+def _some_device() -> object:
+    """Return any advertisement, the transport fails anyway."""
+    return object()
+
+
+async def test_link_loop_gives_up_after_five_attempts(hass) -> None:
+    """Every attempt makes the BMS beep: after five the loop stays quiet."""
+    attempts = 0
+
+    class _Transport:
+        async def async_connect(self, *args, **kwargs):
+            nonlocal attempts
+            attempts += 1
+            raise OSError("unreachable")
+
+        async def async_disconnect(self):
+            return None
+
+    entry = MagicMock()
+    entry.options = {}
+    entry.data = {}
+    with patch.object(JkBmsCoordinator, "__init__", lambda self, *a, **k: None):
+        coordinator = JkBmsCoordinator.__new__(JkBmsCoordinator)
+    coordinator.address = "c8:47:80:2a:3b:51"
+    coordinator.device_name = "411122C1369"
+    coordinator.adapter = None
+    coordinator._transport = _Transport()
+    coordinator._stop = asyncio.Event()
+    coordinator._connect_failures = 0
+    coordinator.connect_count = 0
+    coordinator.last_error = None
+    coordinator._async_ble_device = _some_device
+    coordinator._async_sleep = _no_sleep
+
+    await asyncio.wait_for(coordinator._async_link_loop(), 5)
+    assert attempts == MAX_CONNECT_ATTEMPTS
+    assert "reload" in coordinator.last_error

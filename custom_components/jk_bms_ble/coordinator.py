@@ -32,6 +32,7 @@ from .const import (
     DEFAULT_OFFLINE_AFTER,
     DOMAIN,
     HANDSHAKE_TIMEOUT,
+    MAX_CONNECT_ATTEMPTS,
     MAX_RETRY_DELAY,
     MODE_INTERVAL,
     RETRY_DELAY,
@@ -272,13 +273,30 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
 
     # ---------------------------------------------------------------- link ---
     async def _async_link_loop(self) -> None:
-        """Connect, recover from errors and reconnect after a lost link."""
+        """Connect, recover from errors and reconnect after a lost link.
+
+        Every connection makes the BMS beep and closes the JK app of the phone.
+        After ``MAX_CONNECT_ATTEMPTS`` failed links the integration stays quiet
+        until it is reloaded (options changed or Home Assistant restarted).
+        """
         delay = RETRY_DELAY
         while not self._stop.is_set():
+            if self._connect_failures >= MAX_CONNECT_ATTEMPTS:
+                self.last_error = (
+                    f"gave up after {self._connect_failures} attempts, reload to retry"
+                )
+                _LOGGER.warning(
+                    "%s: %d connection attempts failed, giving up until the "
+                    "integration is reloaded",
+                    self.address,
+                    self._connect_failures,
+                )
+                return
             ble_device: BLEDevice | None = self._async_ble_device()
             if ble_device is None:
                 self.last_error = "device not found"
                 _LOGGER.warning("%s: not in reach", self.address)
+                self._connect_failures += 1
             else:
                 try:
                     await self._transport.async_connect(
@@ -288,15 +306,17 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
                     )
                 except Exception as err:  # any error ends the attempt
                     self.last_error = f"{type(err).__name__}: {err}"
+                    self._connect_failures += 1
                     _LOGGER.warning(
-                        "%s: connect attempt %d failed: %r",
+                        "%s: connect attempt %d of %d failed: %r",
                         self.address,
-                        self._connect_failures + 1,
+                        self._connect_failures,
+                        MAX_CONNECT_ATTEMPTS,
                         err,
                     )
-                    self._connect_failures += 1
                 else:
                     delay = RETRY_DELAY
+                    self._connect_failures = 0
                     self.connect_count += 1
                     _LOGGER.warning("%s: connected", self.address)
                     try:
