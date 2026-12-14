@@ -303,7 +303,17 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
                     info.service_uuids or ()
                 ):
                     devices.setdefault(address, info)
+                elif address in devices:
+                    continue
         self._discovered = devices
+        for address, info in devices.items():
+            _LOGGER.warning(
+                "PROBE %s source=%s name=%r uuids=%s",
+                address,
+                info.source,
+                info.name,
+                list(info.service_uuids or ()),
+            )
         _LOGGER.debug(
             "Offered BMS units: %s",
             sorted((address, info.name) for address, info in devices.items()),
