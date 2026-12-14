@@ -11,9 +11,7 @@ from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
 from homeassistant.components.bluetooth import (
     BluetoothScanningMode,
-    async_ble_device_from_address,
     async_register_callback,
-    async_scanner_devices_by_address,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -225,13 +223,7 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
     @callback
     def _async_ble_device(self) -> BLEDevice | None:
         """Return the BMS via the configured adapter, or via any scanner."""
-        if self.adapter:
-            for found in async_scanner_devices_by_address(
-                self.hass, self.address, connectable=True
-            ):
-                if found.scanner.source == self.adapter:
-                    return found.ble_device
-        return async_ble_device_from_address(self.hass, self.address, connectable=True)
+        return async_ble_device(self.hass, self.address, self.adapter)
 
     async def _async_sleep(self, delay: float) -> None:
         """Sleep, but wake up early on shutdown."""

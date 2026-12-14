@@ -25,7 +25,7 @@ DISPLAY_ADDRESS = "C8:47:80:2A:3B:51"
 SERVICE_UUID = "0000ffe0-0000-1000-8000-00805f9b34fb"
 LOCAL_SOURCE = "hci0"
 PROXY_SOURCE = "proxy01"
-PASSWORD = "05032006"
+PASSWORD = "12345678"
 DEVICE_INFO = DeviceInfo(
     model="JK_B2A8S20P",
     hardware_version="11.XA",
@@ -113,7 +113,7 @@ def _probe_success(info: DeviceInfo | None = DEVICE_INFO) -> Iterator[FakeProbe]
     transport.device_info = info
     with (
         patch(
-            "custom_components.jk_bms_ble.config_flow.async_ble_device_from_address",
+            "custom_components.jk_bms_ble.bt.async_ble_device_from_address",
             return_value=BLEDevice(format_mac(DISPLAY_ADDRESS), "JK_B2A8S20P", None),
         ),
         patch(
@@ -302,7 +302,7 @@ async def test_user_manual_setup(hass: HomeAssistant) -> None:
             side_effect=_scanner_by_source,
         ),
         patch(
-            "custom_components.jk_bms_ble.config_flow.async_ble_device_from_address",
+            "custom_components.jk_bms_ble.bt.async_ble_device_from_address",
             return_value=BLEDevice(format_mac(info.address), "JK_B2A8S20P", None),
         ),
         patch(
@@ -386,7 +386,7 @@ async def test_user_probe_fails(hass: HomeAssistant) -> None:
             return_value=[],
         ),
         patch(
-            "custom_components.jk_bms_ble.config_flow.async_ble_device_from_address",
+            "custom_components.jk_bms_ble.bt.async_ble_device_from_address",
             return_value=None,
         ),
     ):

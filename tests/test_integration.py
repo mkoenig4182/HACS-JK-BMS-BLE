@@ -158,7 +158,7 @@ async def _setup(
             return_value=transport,
         ),
         patch(
-            "custom_components.jk_bms_ble.coordinator.async_ble_device_from_address",
+            "custom_components.jk_bms_ble.bt.async_ble_device_from_address",
             return_value=object(),
         ),
     ):

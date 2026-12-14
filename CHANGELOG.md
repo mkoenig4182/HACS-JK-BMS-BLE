@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.4
+
+- README nennt nur das Werkspasswort `12345678`, keine individuellen Passwörter
+- Verbindungsaufbau über den gewählten Adapter nutzt keinen „besten“ Scanner mehr
+  (`async_scanner_devices_by_address` statt `async_ble_device_from_address`),
+  dadurch bleibt der Pfad über den lokalen Adapter bzw. Proxy erhalten
+
 ## 0.2.3
 
 - Einrichtungsdialog mit den Feldwerten in der Antwort (Anzeige der aktuellen

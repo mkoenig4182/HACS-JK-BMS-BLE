@@ -39,7 +39,7 @@ Der Adapter wird mit dem Eintrag gespeichert – alle Verbindungen laufen danach
 ### Einstellungs-Passwort
 
 Die JK-App fragt beim Verbinden nach einem Passwort (`Verify Pwd.`). Ab Werk ist
-das `12345678`, an eigenen Geräten oft ein eigenes (z. B. `05032006`).
+das `12345678`, an eigenen Geräten oft ein selbst vergebenes Passwort.
 
 Das Passwort wird vom BMS **im Klartext im Geräteinfo-Frame** übertragen und
 von der App nur lokal geprüft – das BMS selbst verlangt es nicht. Die Integration

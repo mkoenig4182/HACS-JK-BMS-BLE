@@ -11,7 +11,6 @@ import probatio
 from bleak.exc import BleakError
 from homeassistant.components.bluetooth import (
     BluetoothServiceInfoBleak,
-    async_ble_device_from_address,
     async_current_scanners,
     async_discovered_service_info,
     async_scanner_by_source,
@@ -31,6 +30,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
+from .bt import async_ble_device
 from .const import (
     CONF_ADAPTER,
     CONF_PASSWORD,
@@ -429,10 +429,4 @@ def _async_scanner_devices(hass: Any, address: str | None) -> Iterable[Any]:
 
 def _async_ble_device(hass: Any, address: str, adapter: str | None) -> Any:
     """Return the BLEDevice of the address, preferably via the chosen adapter."""
-    for found in _async_scanner_devices(hass, address):
-        if adapter and found.scanner.source == adapter:
-            return found.ble_device
-    for found in _async_scanner_devices(hass, address):
-        if not adapter:
-            return found.ble_device
-    return async_ble_device_from_address(hass, address, connectable=True)
+    return async_ble_device(hass, address, adapter)

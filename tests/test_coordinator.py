@@ -46,12 +46,12 @@ def test_settings_password_from_frame() -> None:
     frame = bytearray(300)
     frame[0:4] = protocol.FRAME_HEADER
     frame[4] = protocol.FRAME_DEVICE_INFO
-    frame[118:134] = b"05032006".ljust(16, b"\x00")
+    frame[118:134] = b"12345678".ljust(16, b"\x00")
     frame[299] = protocol.checksum(frame[:299])
     info = protocol.decode_device_info(bytes(frame))
-    assert info.settings_password == "05032006"
-    assert "05032006" not in repr(info)
-    assert protocol.decode_settings_password(bytes(frame)) == "05032006"
+    assert info.settings_password == "12345678"
+    assert "12345678" not in repr(info)
+    assert protocol.decode_settings_password(bytes(frame)) == "12345678"
     assert protocol.normalize_password("") is None
     assert protocol.normalize_password("abc") is None
     assert protocol.normalize_password(" 123456 ") == "123456"
