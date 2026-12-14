@@ -6,7 +6,7 @@
   wichtig für die Test-Umgebung und ältere Installationen
 - Hassfest: nicht unterstützte Brand-Datei `icon.svg` entfernt (erlaubt sind
   `icon.png`, `icon@2x.png`, `logo.png` usw.)
-- Manifest mit Kategorie ergänzt (HACS-Prüfung)
+- Manifest mit gültigen Kategorien ergänzt (`energy.solar_batteries`, `hubs_protocols.wireless_protocols`)
 
 ## 0.2.4
 

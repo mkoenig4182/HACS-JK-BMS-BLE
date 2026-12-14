@@ -16,7 +16,8 @@
     }
   ],
   "categories": [
-    "energy.batteries"
+    "energy.solar_batteries",
+    "hubs_protocols.wireless_protocols"
   ],
   "codeowners": [
     "@mkoenig4182"
