@@ -18,6 +18,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from .bt import async_ble_device
 from .const import (
     CONF_ADAPTER,
     CONF_INTERVAL,
