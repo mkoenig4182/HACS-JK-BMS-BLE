@@ -1,5 +1,9 @@
 # Changelog
 
+Neue Einträge entstehen auf dem Branch `beta` und tragen im Titel die
+Beta-Nummer (`## 0.8.4-beta.1`). Beim Stable-Release wird nur der Suffix
+entfernt.
+
 ## 0.8.3
 
 - **README:** Badge zum Öffnen der Repository-Dialoge in Home Assistant

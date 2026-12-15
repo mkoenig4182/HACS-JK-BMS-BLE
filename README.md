@@ -11,6 +11,19 @@ werden alle JK-BMS, die das JK02-Protokoll mit 32-Zellen-Frame sprechen.
 > Solange Home Assistant verbunden ist, kann die JK-App nicht verbinden (und
 > umgekehrt). Deshalb gibt es zwei Betriebsmodi.
 
+## Beta & Stable
+
+Das Repository hat zwei Linien:
+
+| Branch | Inhalt | Für wen |
+| --- | --- | --- |
+| `stable` (Standard) | freigegebene Releases `0.8.4`, `0.9.0`, … | normale Nutzung |
+| `beta` | alle neuen Änderungen als Vorab-Releases `0.8.4-beta.1` … | zum Testen |
+
+HACS installiert ohne Zutun nur die Stable-Versionen. Eine Beta gibt es unter
+**HACS → JK BMS (BLE) → Drei-Punkte-Menü → Versionen anzeigen**; Pre-Releases
+werden nie automatisch eingespielt.
+
 ## Installation
 
 ### HACS (empfohlen)
