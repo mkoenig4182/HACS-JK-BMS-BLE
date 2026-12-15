@@ -20,6 +20,10 @@ CONF_OFFLINE_AFTER: Final = "offline_after"
 # that is not a raw value. Groups can be added to the default view.
 CONF_ENTITY_MODE: Final = "entity_mode"
 CONF_ENTITY_GROUPS: Final = "entity_groups"
+# Entity keys the user enabled by hand although the view hides them.
+CONF_ENTITY_ENABLED: Final = "entity_enabled"
+# Entity keys the user disabled by hand although the view shows them.
+CONF_ENTITY_HIDDEN: Final = "entity_hidden"
 DEFAULT_ENTITY_MODE: Final = "default"
 
 MODE_PERSISTENT: Final = "persistent"

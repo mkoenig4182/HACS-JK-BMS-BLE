@@ -21,7 +21,9 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_ENTITY_ENABLED,
     CONF_ENTITY_GROUPS,
+    CONF_ENTITY_HIDDEN,
     CONF_ENTITY_MODE,
     CONF_INTERVAL,
     CONF_MARK_OFFLINE,
@@ -75,12 +77,21 @@ class JkBmsOptionsFlow(OptionsFlow):
         }
 
     async def _async_save(self, mode: str, groups: list[str]) -> None:
-        """Store the view in the entry."""
+        """Store the view in the entry.
+
+        A changed view starts without the manual choices of old entities: the
+        user picked the view, so it decides again. Only an entity that was
+        enabled by hand and is still hidden by the new view keeps its choice.
+        """
         data = dict(self._entry.data)
         data[CONF_ENTITY_MODE] = mode
         data[CONF_ENTITY_GROUPS] = [
             group for group in ALL_GROUPS if group in set(groups)
         ]
+        if data.get(CONF_ENTITY_HIDDEN) is not None:
+            data[CONF_ENTITY_HIDDEN] = []
+        if data.get(CONF_ENTITY_ENABLED) is not None:
+            data[CONF_ENTITY_ENABLED] = []
         if data != dict(self._entry.data):
             self.hass.config_entries.async_update_entry(self._entry, data=data)
 

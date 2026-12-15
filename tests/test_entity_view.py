@@ -331,3 +331,40 @@ async def test_clock_button_is_shown_in_the_expert_view(hass: HomeAssistant) -> 
     entity_id = registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}-sync_clock")
     assert entity_id == "button.battery_sync_clock"
     assert hass.states.get(entity_id) is not None, "the clock button is not shown"
+
+
+async def test_manual_enable_survives_a_reload(hass: HomeAssistant) -> None:
+    """An entity the user enabled by hand stays visible in the default view."""
+    cell_data, settings, _info = transport_frames()
+    entry = await _setup(
+        hass, FakeTransport(cell_data, settings, _device_info_frame(cell_data))
+    )
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{ADDRESS}-heating_current"
+    )
+    registry.async_update_entity(entity_id, disabled_by=None)
+    await hass.async_block_till_done()
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    assert registry.async_get(entity_id).disabled_by is None
+    assert hass.states.get(entity_id) is not None
+
+
+async def test_manual_disable_survives_a_reload(hass: HomeAssistant) -> None:
+    """An entity the user disabled by hand stays hidden."""
+    cell_data, settings, _info = transport_frames()
+    entry = await _setup(
+        hass, FakeTransport(cell_data, settings, _device_info_frame(cell_data))
+    )
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{ADDRESS}-total_voltage")
+    registry.async_update_entity(entity_id, disabled_by=er.RegistryEntryDisabler.USER)
+    await hass.async_block_till_done()
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert (
+        er.async_get(hass).async_get(entity_id).disabled_by
+        is er.RegistryEntryDisabler.USER
+    )

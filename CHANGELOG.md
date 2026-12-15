@@ -4,6 +4,14 @@ Neue Einträge entstehen auf dem Branch `beta` und tragen im Titel die
 Beta-Nummer (`## 0.8.6-beta.1`). Beim Stable-Release wird nur der Suffix
 entfernt.
 
+## 0.8.7-beta.2
+
+- **Eigene Entscheidungen zählen:** eine Entität, die du von Hand ein- oder
+  ausschaltest, bleibt so – auch nach Neustart, Reload oder einem Moduswechsel.
+  Der Uhr-Button lässt sich damit einmalig für Diy360R freigeben, ohne dass der
+  nächste Setup ihn wieder ausblendet
+- Wählst du im Optionsdialog eine andere Ansicht, gilt wieder die Ansicht
+
 ## 0.8.7-beta.1
 
 - **Uhr-Button nur nach Freigabe:** der Button „Uhrzeit synchronisieren“ wird

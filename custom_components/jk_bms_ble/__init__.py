@@ -25,7 +25,11 @@ from .const import (
 from .coordinator import JkBmsConfigEntry, JkBmsCoordinator
 from .naming import async_rename_entities
 from .tiers import ALL_GROUPS, MODE_EXPERT
-from .view import async_apply_entity_view, async_describe_entities
+from .view import (
+    async_apply_entity_view,
+    async_describe_entities,
+    async_watch_user_choices,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -64,6 +68,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> boo
     # Entities created in this run (new cells, first setup) follow the view.
     async_apply_entity_view(hass, entry)
     async_describe_entities(hass, entry.entry_id)
+    # An entity the user enables by hand must not be hidden by the next setup.
+    async_watch_user_choices(hass, entry)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     # Renaming the device (pencil icon) renames the entry and its entities.
     entry.async_on_unload(
