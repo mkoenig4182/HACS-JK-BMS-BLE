@@ -4,7 +4,7 @@ Neue Einträge entstehen auf dem Branch `beta` und tragen im Titel die
 Beta-Nummer (`## 0.8.6-beta.1`). Beim Stable-Release wird nur der Suffix
 entfernt.
 
-## 0.8.6-beta.1
+## 0.8.7-beta.1
 
 - **Uhr-Button nur nach Freigabe:** der Button „Uhrzeit synchronisieren“ wird
   im Standard-Modus nicht erzeugt (die Konfigurationsgruppe ist dann

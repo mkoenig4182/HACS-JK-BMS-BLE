@@ -1,0 +1,267 @@
+#!/usr/bin/env bash
+# Release helper for the JK BMS (BLE) integration.
+#
+#   ./release.sh beta  [patch|minor|major] [--message "text"]   (default: patch)
+#   ./release.sh stable [--message "text"]
+#   ./release.sh check
+#
+# beta   : bumps VERSION/manifest to <base>-beta.<n>, runs the tests, builds the
+#          rollback copy, commits, tags and pushes the beta branch, then creates
+#          a GitHub pre-release.
+# stable : merges beta fast-forward into stable, ships <base> without the beta
+#          suffix, pushes stable, creates the regular release and moves the
+#          "stable" tag.
+#
+# Everything new goes to beta. stable only moves on an explicit call.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+
+BETA_BRANCH="beta"
+STABLE_BRANCH="stable"
+MANIFEST="custom_components/jk_bms_ble/manifest.json"
+VERSION_FILE="VERSION"
+CHANGELOG="CHANGELOG.md"
+
+red()   { printf '\033[31m%s\033[0m\n' "$*" >&2; }
+green() { printf '\033[32m%s\033[0m\n' "$*"; }
+log()   { printf '\033[1m%s\033[0m\n' "$*"; }
+
+die() { red "Abbruch: $*"; exit 1; }
+
+fetch_all() { git fetch --tags --prune origin; }
+
+need_clean_worktree() {
+  if [ -n "$(git status --porcelain)" ]; then
+    red "Arbeitsverzeichnis ist nicht sauber:"
+    git status --short >&2
+    die "erst committen oder verwerfen"
+  fi
+}
+
+current_branch() { git rev-parse --abbrev-ref HEAD; }
+
+ensure_branch() {
+  local branch="$1"
+  if git rev-parse --verify --quiet "refs/heads/$branch" >/dev/null; then
+    return 0
+  fi
+  git switch --track "$branch" >/dev/null 2>&1 && git switch - >/dev/null 2>&1
+}
+
+# Test environment: the local venv, else $RELEASE_PYTHON (a python that has
+# pytest-homeassistant-custom-component and ruff), else plain python3.
+test_python() {
+  if [ -n "${RELEASE_PYTHON:-}" ]; then echo "$RELEASE_PYTHON"; return; fi
+  if [ -x "$ROOT/.venv/bin/python" ]; then echo "$ROOT/.venv/bin/python"; return; fi
+  if [ -x /tmp/opencode/.venv/bin/python ]; then echo /tmp/opencode/.venv/bin/python; return; fi
+  echo python3
+}
+
+run_checks() {
+  local python
+  python="$(test_python)"
+  log "Prüfungen mit $python"
+  "$python" -m ruff check custom_components tests
+  "$python" -m ruff format --check custom_components tests
+  log "Tests laufen (das dauert einige Minuten)"
+  "$python" -m pytest -q
+}
+
+set_version() {
+  local version="$1"
+  printf '%s\n' "$version" > "$VERSION_FILE"
+  "$(test_python)" - "$MANIFEST" "$version" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+data = json.loads(path.read_text())
+data["version"] = sys.argv[2]
+path.write_text(json.dumps(data, indent=2) + "\n")
+PY
+}
+
+# The first released heading of the changelog follows the released version.
+update_changelog_heading() {
+  local version="$1"
+  "$(test_python)" - "$CHANGELOG" "$version" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+version = sys.argv[2]
+text = path.read_text()
+match = re.search(r"^## \d+\.\d+\.\d+(-beta\.\d+)?$", text, re.MULTILINE)
+if match is not None and match.group(0) != f"## {version}":
+    text = text[: match.start()] + f"## {version}" + text[match.end() :]
+    path.write_text(text)
+PY
+}
+
+rollback_copy() {
+  local version="$1"
+  local target="versions/$version"
+  [ -d "$target" ] && return 0
+  log "Rollback-Kopie nach $target"
+  mkdir -p "$target"
+  git ls-files -z | while IFS= read -r -d '' file; do
+    case "$file" in
+      versions/*|*.db|*.sqlite*|*.env|.env*|*keystore*|*.jks) continue ;;
+    esac
+    mkdir -p "$target/$(dirname "$file")"
+    cp "$file" "$target/$file"
+  done
+}
+
+next_base_version() {
+  local kind="${1:-patch}"
+  local base major minor patch
+  base="$(tr -d '[:space:]' < "$VERSION_FILE" | sed 's/-beta\.[0-9]*$//')"
+  IFS=. read -r major minor patch <<< "$base"
+  case "$kind" in
+    major) major=$((major + 1)); minor=0; patch=0 ;;
+    minor) minor=$((minor + 1)); patch=0 ;;
+    patch) patch=$((patch + 1)) ;;
+    *) die "Unbekannte Art '$kind' (patch|minor|major)" ;;
+  esac
+  echo "$major.$minor.$patch"
+}
+
+latest_beta_build() {
+  local base="$1"
+  git tag --list "$base-beta.*" | sed -n "s/^$base-beta\.\([0-9]\+\)$/\1/p" | sort -n | tail -1
+}
+
+release_notes() {
+  "$(test_python)" - "$CHANGELOG" "${1:-}" <<'PY'
+import sys
+from pathlib import Path
+
+lines = Path(sys.argv[1]).read_text().splitlines()
+suffix = sys.argv[2]
+out: list[str] = []
+started = False
+for line in lines:
+    if line.startswith("## "):
+        if started:
+            break
+        started = True
+        continue
+    if started:
+        out.append(line)
+text = "\n".join(out).strip()
+print(text or "Siehe CHANGELOG.md")
+if suffix:
+    print()
+    print(f"> Beta-Version `{suffix}` – nicht automatisch in HACS, sondern über „Versionen anzeigen“.")
+PY
+}
+
+# ------------------------------------------------------------------ beta ---
+release_beta() {
+  local kind="patch"
+  local message=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      patch|minor|major) kind="$1" ;;
+      --message) shift; message="${1:-}" ;;
+      *) die "Unbekanntes Argument '$1'" ;;
+    esac
+    shift
+  done
+
+  fetch_all
+  if [ "$(current_branch)" != "$BETA_BRANCH" ]; then
+    need_clean_worktree
+    log "Wechsel auf $BETA_BRANCH"
+    git switch "$BETA_BRANCH"
+    git pull --ff-only origin "$BETA_BRANCH"
+  fi
+  need_clean_worktree
+
+  local base build version
+  base="$(next_base_version "$kind")"
+  build="$(latest_beta_build "$base")"
+  build="${build:-0}"
+  version="$base-beta.$((build + 1))"
+
+  log "Beta-Release $version vorbereiten"
+  set_version "$version"
+  update_changelog_heading "$version"
+  rollback_copy "$version"
+  run_checks
+
+  git add -A
+  git commit -m "$version: ${message:-$version}"
+  git tag "$version"
+  git push origin "$BETA_BRANCH"
+  git push origin "$version"
+  gh release create "$version" --title "$version" --prerelease \
+    --notes "$(release_notes "$version")"
+  green "Beta $version veröffentlicht"
+}
+
+# ---------------------------------------------------------------- stable ---
+release_stable() {
+  local message=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --message) shift; message="${1:-}" ;;
+      *) die "Unbekanntes Argument '$1'" ;;
+    esac
+    shift
+  done
+
+  fetch_all
+  [ "$(current_branch)" = "$STABLE_BRANCH" ] ||
+    die "Bitte auf '$STABLE_BRANCH' auschecken und erneut starten"
+  need_clean_worktree
+  git pull --ff-only origin "$STABLE_BRANCH"
+
+  local beta_version stable_version
+  beta_version="$(git show "origin/$BETA_BRANCH:$VERSION_FILE" | tr -d '[:space:]')"
+  stable_version="${beta_version%%-beta.*}"
+  [ "$beta_version" != "$stable_version" ] ||
+    die "Auf $BETA_BRANCH steht keine Beta-Version ('$beta_version')"
+
+  log "Beta $beta_version wird Stable $stable_version"
+  git merge --ff-only "origin/$BETA_BRANCH" ||
+    die "beta lässt sich nicht fast-forward mergen"
+  set_version "$stable_version"
+  update_changelog_heading "$stable_version"
+  rollback_copy "$stable_version"
+  run_checks
+
+  git add -A
+  git commit -m "${message:-$stable_version}"
+  git tag "$stable_version"
+  git tag -f stable
+  git push origin "$STABLE_BRANCH"
+  git push origin "$stable_version"
+  git push -f origin stable
+  gh release create "$stable_version" --title "$stable_version" \
+    --notes "$(release_notes "")"
+  green "Stable $stable_version veröffentlicht"
+}
+
+# ----------------------------------------------------------------- check ---
+check() {
+  fetch_all
+  log "Branch : $(current_branch)"
+  log "lokal  : $(tr -d '[:space:]' < "$VERSION_FILE")"
+  log "beta   : $(git show "origin/$BETA_BRANCH:$VERSION_FILE" 2>/dev/null | tr -d '[:space:]' || echo '-')"
+  log "stable : $(git show "origin/$STABLE_BRANCH:$VERSION_FILE" 2>/dev/null | tr -d '[:space:]' || echo '-')"
+  log "Tags   : $(git tag --sort=-version:refname | head -5 | tr '\n' ' ')"
+  log "Hinweis: HACS liest die Version aus $MANIFEST (muss zu $VERSION_FILE passen)"
+}
+
+case "${1:-}" in
+  beta) shift; release_beta "$@" ;;
+  stable) shift; release_stable "$@" ;;
+  check) check ;;
+  *) sed -n '1,15p' "$0" >&2; exit 1 ;;
+esac
