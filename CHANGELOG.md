@@ -4,6 +4,14 @@ Neue Einträge entstehen auf dem Branch `beta` und tragen im Titel die
 Beta-Nummer (`## 0.8.6-beta.1`). Beim Stable-Release wird nur der Suffix
 entfernt.
 
+## 0.8.11-beta.2
+
+- **Uhr stimmt wieder bei der Zeitumstellung:** der BMS-Zeitstempel wurde
+  als Sekunden ab 01.01.2020 **UTC+8** dekodiert. Die Uhr über BLE zählt aber
+  UTC ab demselben Datum – jede Uhr war 8 Stunden zu früh. Jetzt zählt der
+  Stempel ab 01.01.2020 UTC
+- Die Uhr wird beim Drücken/über den Dienst gesetzt (nicht automatisch)
+
 ## 0.8.11-beta.1
 
 - **Dienst wird gefunden:** `jk_bms_ble.sync_clock` wurde beim Laden eines
