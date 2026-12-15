@@ -370,3 +370,9 @@ async def test_manual_disable_survives_a_reload(hass: HomeAssistant) -> None:
         er.async_get(hass).async_get(entity_id).disabled_by
         is er.RegistryEntryDisabler.USER
     )
+
+
+async def test_sync_clock_service_is_registered(hass: HomeAssistant) -> None:
+    """The clock service is registered with the integration (not the entry)."""
+    await jk.async_setup(hass, {})
+    assert hass.services.has_service(DOMAIN, "sync_clock")

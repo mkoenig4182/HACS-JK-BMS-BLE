@@ -4,6 +4,12 @@ Neue Einträge entstehen auf dem Branch `beta` und tragen im Titel die
 Beta-Nummer (`## 0.8.6-beta.1`). Beim Stable-Release wird nur der Suffix
 entfernt.
 
+## 0.8.10-beta.2
+
+- **Dienst wird gefunden:** `jk_bms_ble.sync_clock` wurde beim Laden eines
+  Eintrags registriert statt beim Aufbau der Integration – dadurch fehlte der
+  Dienst in Home Assistant. Jetzt registriert ihn `async_setup`
+
 ## 0.8.10-beta.1
 
 - **Dienst `jk_bms_ble.sync_clock`:** setzt die BMS-Uhr auch ohne den Button

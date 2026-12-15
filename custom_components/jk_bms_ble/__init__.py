@@ -54,6 +54,12 @@ PLATFORMS: list[Platform] = [
 ]
 
 
+async def async_setup(hass: HomeAssistant, _config: dict[str, Any]) -> bool:
+    """Register the services of the integration."""
+    _async_register_service(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> bool:
     """Set up a JK BMS from a config entry."""
     address = format_mac(entry.data[CONF_ADDRESS])
