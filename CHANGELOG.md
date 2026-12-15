@@ -4,7 +4,7 @@ Neue Einträge entstehen auf dem Branch `beta` und tragen im Titel die
 Beta-Nummer (`## 0.8.6-beta.1`). Beim Stable-Release wird nur der Suffix
 entfernt.
 
-## 0.8.8-beta.1
+## 0.8.9-beta.1
 
 - **Eigene Entscheidungen zählen:** eine Entität, die du von Hand ein- oder
   ausschaltest, bleibt so – auch nach Neustart, Reload oder einem Moduswechsel.
