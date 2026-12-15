@@ -205,12 +205,16 @@ class JkBmsTransport:
         value: int = 0,
         length: int = 0,
         ack_timeout: float = ACK_TIMEOUT,
+        *,
+        accepted: tuple[int, ...] = (ACK_SUCCESS,),
     ) -> bool:
         """Write a register and return True if the BMS acknowledged success.
 
         A settings write must arrive while the BMS is not answering a 0x96
         query, otherwise it is acknowledged but dropped. The settings frame
         that follows is the real confirmation and is checked by the caller.
+        ``accepted`` names the status bytes that count as success: the clock
+        command (0x6C) is answered with a different status on some firmware.
         """
         self._ack_queue = asyncio.Queue()
         await self.async_send(register, value, length)
@@ -220,7 +224,7 @@ class JkBmsTransport:
         except TimeoutError:
             _LOGGER.debug("Register 0x%02X was not acknowledged", register)
             return False
-        if status != ACK_SUCCESS:
+        if status not in accepted:
             _LOGGER.debug(
                 "Register 0x%02X was rejected (status 0x%02X)", register, status
             )

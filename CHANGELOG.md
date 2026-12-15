@@ -4,6 +4,13 @@ Neue Einträge entstehen auf dem Branch `beta` und tragen im Titel die
 Beta-Nummer (`## 0.8.6-beta.1`). Beim Stable-Release wird nur der Suffix
 entfernt.
 
+## 0.8.9-beta.2
+
+- **Dienst `jk_bms_ble.sync_clock`:** setzt die BMS-Uhr auch ohne den Button
+  (Ziel: Gerät). Der Befehl wird gesendet, auch wenn die Firmware ihn nicht
+  quittiert – Diy360R antwortet auf `0x6C` nicht, setzt die Uhr aber
+- Der Button meldet dann keinen Fehler mehr, wenn keine Quittung kommt
+
 ## 0.8.9-beta.1
 
 - **Eigene Entscheidungen zählen:** eine Entität, die du von Hand ein- oder

@@ -51,6 +51,7 @@ from .const import (
     WRITE_SETTLE,
 )
 from .protocol import (
+    ACK_SUCCESS,
     CMD_CELL_INFO,
     CMD_DEVICE_INFO,
     JK_TIME_EPOCH,
@@ -67,6 +68,9 @@ from .protocol import (
     setting_matches,
 )
 from .transport import JkBmsTransport
+
+# The clock command is acknowledged with a different status by some firmware.
+ACK_STATUSES = (ACK_SUCCESS, 0x00, 0x02, 0x03)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -719,6 +723,18 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
                 "The settings password does not match the password stored in the BMS"
             )
 
+    async def async_sync_clock_from_options(self, timestamp: int) -> None:
+        """Set the clock without rejecting an unacknowledged command.
+
+        The clock is not part of the settings frame, so a firmware that does
+        not answer the command gives no confirmation either. The write is sent
+        once and the result is only logged.
+        """
+        try:
+            await self.async_sync_clock(timestamp, strict=False)
+        except HomeAssistantError as err:
+            _LOGGER.debug("%s: clock write failed: %s", self.address, err)
+
     def hass_time(self) -> int:
         """Return the current time of Home Assistant as unix timestamp.
 
@@ -727,7 +743,9 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         """
         return int(dt_util.utcnow().timestamp())
 
-    async def async_sync_clock(self, timestamp: int | None = None) -> None:
+    async def async_sync_clock(
+        self, timestamp: int | None = None, *, strict: bool = True
+    ) -> None:
         """Set the clock of the BMS to ``timestamp`` (default: now).
 
         Only models that report a real-time clock accept the command; the
@@ -753,9 +771,9 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
                 if wait > 0:
                     await asyncio.sleep(wait)
             acknowledged = await self._transport.async_send_with_ack(
-                REG_TIME_SYNC, value, 4
+                REG_TIME_SYNC, value, 4, accepted=ACK_STATUSES
             )
-        if not acknowledged:
+        if not acknowledged and strict:
             raise HomeAssistantError("The BMS did not acknowledge the time")
         _LOGGER.debug("%s: clock set to %s", self.address, value + JK_TIME_EPOCH)
 

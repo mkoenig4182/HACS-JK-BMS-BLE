@@ -6,9 +6,16 @@ import logging
 from functools import partial
 from typing import Any
 
+import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_ADDRESS, Platform
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.const import (
+    ATTR_DEVICE_ID,
+    ATTR_ENTITY_ID,
+    CONF_ADDRESS,
+    Platform,
+)
+from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import (
@@ -21,6 +28,7 @@ from .const import (
     CONF_ENTITY_MODE,
     CONF_NAME,
     DOMAIN,
+    SERVICE_SYNC_CLOCK,
 )
 from .coordinator import JkBmsConfigEntry, JkBmsCoordinator
 from .naming import async_rename_entities
@@ -79,6 +87,48 @@ async def async_setup_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> boo
         )
     )
     return True
+
+
+@callback
+def _async_register_service(hass: HomeAssistant) -> None:
+    """Register the clock service once per Home Assistant run."""
+    if hass.services.has_service(DOMAIN, SERVICE_SYNC_CLOCK):
+        return
+
+    async def _async_sync_clock(call: ServiceCall) -> None:
+        entries: list[ConfigEntry] = []
+        for device_id in list(call.data.get(ATTR_DEVICE_ID) or []):
+            device = dr.async_get(hass).async_get(device_id)
+            owner = _async_owner(device) if device is not None else None
+            entry = hass.config_entries.async_get_entry(owner) if owner else None
+            if entry is not None and entry.domain == DOMAIN:
+                entries.append(entry)
+        for entity in list(call.data.get(ATTR_ENTITY_ID) or []):
+            item = er.async_get(hass).async_get(entity)
+            entry = (
+                hass.config_entries.async_get_entry(item.config_entry_id)
+                if item is not None and item.config_entry_id
+                else None
+            )
+            if entry is not None and entry.domain == DOMAIN:
+                entries.append(entry)
+        for entry in {item.entry_id: item for item in entries}.values():
+            coordinator = getattr(entry, "runtime_data", None)
+            if not isinstance(coordinator, JkBmsCoordinator):
+                continue
+            await coordinator.async_sync_clock_from_options(coordinator.hass_time())
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SYNC_CLOCK,
+        _async_sync_clock,
+        schema=vol.Schema(
+            {
+                vol.Optional(ATTR_DEVICE_ID): cv.ensure_list,
+                vol.Optional(ATTR_ENTITY_ID): cv.ensure_list,
+            }
+        ),
+    )
 
 
 def _async_owner(device: dr.DeviceEntry) -> str | None:

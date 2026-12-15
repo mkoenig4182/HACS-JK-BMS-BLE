@@ -6,6 +6,7 @@ import re
 from typing import Final
 
 DOMAIN: Final = "jk_bms_ble"
+SERVICE_SYNC_CLOCK: Final = "sync_clock"
 
 CONF_MODE: Final = "mode"
 CONF_PASSWORD: Final = "password"

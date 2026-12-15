@@ -69,7 +69,13 @@ class FakeTransport(JkBmsTransport):
         self._is_connected = False
 
     async def async_send_with_ack(
-        self, register: int, value: int = 0, length: int = 0, ack_timeout: float = 5.0
+        self,
+        register: int,
+        value: int = 0,
+        length: int = 0,
+        ack_timeout: float = 5.0,
+        *,
+        accepted: tuple[int, ...] = (0x01,),
     ) -> bool:
         """Record the write and simulate the acknowledgement."""
         if self.reject_writes and register in (
