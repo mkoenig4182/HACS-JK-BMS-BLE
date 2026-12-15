@@ -1,9 +1,25 @@
 # Changelog
 
 Neue Einträge entstehen auf dem Branch `beta` und tragen im Titel die
-Beta-Nummer (`## 0.8.4-beta.1`). Beim Stable-Release wird nur der Suffix
+Beta-Nummer (`## 0.8.5-beta.1`). Beim Stable-Release wird nur der Suffix
 entfernt.
 
+## 0.8.5-beta.1
+
+- **Uhr-Button kommt bei jedem BMS:** das Geräteinfo-Frame (mit der Uhr-Angabe)
+  trifft oft erst nach dem Aufbau der Plattformen ein; der Button „Uhrzeit
+  synchronisieren“ wird jetzt nachgereicht. Diy360R hatte ihn bisher gar nicht
+- **Diagnose „Hat Uhr“ ohne Einstellungs-Frame:** der Sensor wartet nicht mehr
+  auf das Settings-Frame und ist sichtbar, sobald das Geräteframe da ist
+
+## 0.8.4-beta.1
+
+- **Zwei Linien:** `stable` (Standard, freigegebene Versionen) und `beta`
+  (alle neuen Änderungen als Pre-Releases). HACS spielt Pre-Releases nie
+  automatisch ein
+- **`release.sh`:** `beta` bumpen/testen/taggen/als Pre-Release veröffentlichen,
+  `stable` per Fast-Forward freigeben, `check` zeigt den Stand beider Linien
+- CI prüft nur noch `beta` und `stable`
 ## 0.8.3
 
 - **README:** Badge zum Öffnen der Repository-Dialoge in Home Assistant
