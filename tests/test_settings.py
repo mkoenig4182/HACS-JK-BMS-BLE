@@ -21,9 +21,11 @@ from test_integration import (
     transport_frames,
 )
 
+import custom_components.jk_bms_ble as jk
 from custom_components.jk_bms_ble import async_migrate_entry, diagnostics, protocol
+from custom_components.jk_bms_ble.config_flow import JkBmsConfigFlow
 from custom_components.jk_bms_ble.const import CONF_ADDRESS, DOMAIN
-from custom_components.jk_bms_ble.entity import JkBmsEntity
+from custom_components.jk_bms_ble.entity import OBJECT_ID_BASES, JkBmsEntity
 from custom_components.jk_bms_ble.protocol import (
     NUMBER_SETTINGS,
     SETTINGS_BY_REGISTER,
@@ -329,3 +331,9 @@ async def test_migration_v4_renames_localized_entity_ids(hass: HomeAssistant) ->
         registry.async_get_entity_id("sensor", DOMAIN, f"{ADDRESS}-connection_status")
         == "sensor.battery_connection_status"
     )
+
+
+def test_config_flow_version_matches_migration_version() -> None:
+    """Home Assistant only calls the migration handler on a version mismatch."""
+    assert JkBmsConfigFlow.VERSION == jk.MIGRATION_VERSION
+    assert OBJECT_ID_BASES["connection_status"] == "Connection status"

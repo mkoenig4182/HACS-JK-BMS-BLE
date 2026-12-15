@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.2
+
+- **Migrationen 4 und 5 laufen jetzt wirklich:** `JkBmsConfigFlow.VERSION` stand
+  noch auf 3. Home Assistant überspringt `async_migrate_entry`, solange die
+  Entry-Version mit der Flow-Version übereinstimmt – deshalb wurden die alten
+  deutschen Entity-IDs und der Alt-Sensor nicht umbenannt/entfernt. Die
+  Flow-Version ist jetzt an die Migrationsversion gekoppelt und ein Test prüft
+  die Gleichheit
+- Bestehende Einträge holen beim nächsten Start alle Migrationen nach: alten
+  Kapazitäts-Sensor entfernen, standardmäßig deaktivierte Sensoren aktivieren,
+  Energie-/Diagnose-/Einstellungs-Entities auf englische IDs umbenennen
+
 ## 0.7.1
 
 - **Entity-IDs bleiben englisch:** Home Assistant leitet Entity-IDs sonst aus

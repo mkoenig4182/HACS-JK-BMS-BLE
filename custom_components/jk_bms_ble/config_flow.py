@@ -103,7 +103,8 @@ def looks_like_jk_bms(
 class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle discovery and the manual setup."""
 
-    VERSION = 3
+    # Must match MIGRATION_VERSION, otherwise Home Assistant skips migrations.
+    VERSION = 5
 
     def __init__(self) -> None:
         """Initialize the flow."""
