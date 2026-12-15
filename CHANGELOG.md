@@ -20,6 +20,7 @@ entfernt.
 - **`release.sh`:** `beta` bumpen/testen/taggen/als Pre-Release veröffentlichen,
   `stable` per Fast-Forward freigeben, `check` zeigt den Stand beider Linien
 - CI prüft nur noch `beta` und `stable`
+
 ## 0.8.3
 
 - **README:** Badge zum Öffnen der Repository-Dialoge in Home Assistant
