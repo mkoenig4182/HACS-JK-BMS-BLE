@@ -1,0 +1,35 @@
+{
+  "domain": "jk_bms_ble",
+  "name": "JK BMS (BLE)",
+  "bluetooth": [
+    {
+      "service_uuid": "0000ffe0-0000-1000-8000-00805f9b34fb"
+    },
+    {
+      "local_name": "JK_*"
+    },
+    {
+      "local_name": "JK-*"
+    }
+  ],
+  "categories": [
+    "energy.solar_batteries",
+    "hubs_protocols.wireless_protocols"
+  ],
+  "codeowners": [
+    "@mkoenig4182"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "bluetooth"
+  ],
+  "documentation": "https://github.com/mkoenig4182/HACS-JK-BMS-BLE",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/mkoenig4182/HACS-JK-BMS-BLE/issues",
+  "loggers": [
+    "custom_components.jk_bms_ble"
+  ],
+  "requirements": [],
+  "version": "0.8.10-beta.1"
+}

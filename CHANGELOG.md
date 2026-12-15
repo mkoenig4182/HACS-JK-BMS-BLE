@@ -4,7 +4,7 @@ Neue Einträge entstehen auf dem Branch `beta` und tragen im Titel die
 Beta-Nummer (`## 0.8.6-beta.1`). Beim Stable-Release wird nur der Suffix
 entfernt.
 
-## 0.8.9-beta.2
+## 0.8.10-beta.1
 
 - **Dienst `jk_bms_ble.sync_clock`:** setzt die BMS-Uhr auch ohne den Button
   (Ziel: Gerät). Der Befehl wird gesendet, auch wenn die Firmware ihn nicht
