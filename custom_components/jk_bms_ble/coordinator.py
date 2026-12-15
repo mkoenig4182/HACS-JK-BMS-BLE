@@ -16,6 +16,7 @@ from homeassistant.components.bluetooth import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .bt import async_ble_device, async_register_address_callback
@@ -33,6 +34,8 @@ from .const import (
     DEFAULT_OFFLINE_AFTER,
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
+    ENERGY_MAX_GAP,
+    ENERGY_SAVE_DELAY,
     HANDSHAKE_TIMEOUT,
     MAX_CONNECT_ATTEMPTS,
     MAX_RETRY_DELAY,
@@ -107,6 +110,13 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         self._publish_timer: asyncio.TimerHandle | None = None
         self._last_publish = 0.0
         self._pending_data: CellData | None = None
+        # Energy counters (kWh) integrated from the power of the frames.
+        self.energy_charged = 0.0
+        self.energy_discharged = 0.0
+        self._energy_last_at: float | None = None
+        self._energy_store: Store[dict[str, float]] = Store(
+            hass, 1, f"{DOMAIN}.{entry.entry_id}.energy"
+        )
         self._available = False
         self._offline_timer: asyncio.TimerHandle | None = None
         self.last_data_at: float | None = None
@@ -193,6 +203,7 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
     async def async_start(self) -> None:
         """Start the background link and wait briefly for the first data."""
         self._stop.clear()
+        await self._async_load_energy()
         self._link_task = self.config_entry.async_create_background_task(
             self.hass, self._async_link_loop(), f"{DOMAIN} link"
         )
@@ -218,15 +229,18 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             self._publish_timer.cancel()
             self._publish_timer = None
         self._pending_data = None
+        self._energy_last_at = None
         self._available = False
         self._unregister_scan()
         await self._transport.async_disconnect()
+        await self._async_save_energy()
 
     # -------------------------------------------------------------- frames ---
     @callback
     def _handle_cell_data(self, data: CellData) -> None:
         self._note_frame()
         self.frame_count += 1
+        self._account_energy(data)
         self._pending_data = data
         now = self.hass.loop.time()
         if (
@@ -240,6 +254,53 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         if self._publish_timer is None:
             delay = self._publish_interval - (now - self._last_publish)
             self._publish_timer = self.hass.loop.call_later(delay, self._async_publish)
+
+    @callback
+    def _account_energy(self, data: CellData) -> None:
+        """Integrate the power of the frame into the kWh counters."""
+        now = self.hass.loop.time()
+        last = self._energy_last_at
+        self._energy_last_at = now
+        if last is None:
+            return
+        elapsed = now - last
+        if elapsed <= 0 or elapsed > ENERGY_MAX_GAP:
+            return
+        # 1 W for 1 h is 0.001 kWh: W * s / 3.6e6 = kWh.
+        if data.power > 0:
+            self.energy_charged += data.power * elapsed / 3_600_000.0
+        elif data.power < 0:
+            self.energy_discharged += -data.power * elapsed / 3_600_000.0
+        self._energy_store.async_delay_save(self._energy_payload, ENERGY_SAVE_DELAY)
+
+    def _energy_payload(self) -> dict[str, float]:
+        """Return the counters as stored on disk."""
+        return {
+            "charged": round(self.energy_charged, 6),
+            "discharged": round(self.energy_discharged, 6),
+        }
+
+    async def _async_load_energy(self) -> None:
+        """Restore the energy counters of an earlier run."""
+        try:
+            stored = await self._energy_store.async_load()
+        except (OSError, ValueError, TypeError, KeyError, HomeAssistantError) as err:
+            _LOGGER.debug("%s: energy counters not loaded: %s", self.address, err)
+            return
+        if not isinstance(stored, dict):
+            return
+        try:
+            self.energy_charged = float(stored.get("charged", 0.0))
+            self.energy_discharged = float(stored.get("discharged", 0.0))
+        except (TypeError, ValueError):
+            return
+
+    async def _async_save_energy(self) -> None:
+        """Write the counters now (shutdown, reload)."""
+        try:
+            await self._energy_store.async_save(self._energy_payload())
+        except (OSError, HomeAssistantError) as err:
+            _LOGGER.debug("%s: energy counters not saved: %s", self.address, err)
 
     @callback
     def _async_publish(self) -> None:

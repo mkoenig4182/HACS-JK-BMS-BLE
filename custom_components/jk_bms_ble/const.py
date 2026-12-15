@@ -37,6 +37,12 @@ DEFAULT_OFFLINE_AFTER: Final = 5
 MIN_OFFLINE_AFTER: Final = 1
 MAX_OFFLINE_AFTER: Final = 120
 
+# Energy counters: power is integrated over the frame times. Frames further
+# apart than this (link down) are ignored instead of adding a huge jump.
+ENERGY_MAX_GAP: Final = 120.0
+# Pending counter changes are written to disk at most this often.
+ENERGY_SAVE_DELAY: Final = 60
+
 # Connection handling.
 CONNECT_TIMEOUT: Final = 25.0
 HANDSHAKE_TIMEOUT: Final = 20.0

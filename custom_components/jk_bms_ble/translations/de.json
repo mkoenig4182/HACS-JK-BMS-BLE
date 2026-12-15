@@ -350,6 +350,12 @@
       },
       "num_samples": {
         "name": "Anzahl Messungen"
+      },
+      "energy_charged": {
+        "name": "Geladene Energie"
+      },
+      "energy_discharged": {
+        "name": "Entladene Energie"
       }
     },
     "binary_sensor": {

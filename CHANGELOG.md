@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.9
+
+- **Energiezähler (neu):** „Geladene Energie“ und „Entladene Energie“ in kWh
+  werden aus der Leistung der Frames integriert, dauerhaft gespeichert
+  (`total_increasing`, 3 Nachkommastellen) und überstehen Neustarts/Reloads.
+  Kein Zurücksetzen-Knopf; große Lücken (Verbindungsausfall) werden verworfen
+- **Diagnose geschwärzt:** das Einstellungs-Passwort erscheint nicht mehr in
+  Diagnosen (weder als Feld noch im Rohframe)
+
 ## 0.6.8
 
 - **Zeitstempel aktualisiert sich wieder:** bei aktivem Aktualisierungsintervall

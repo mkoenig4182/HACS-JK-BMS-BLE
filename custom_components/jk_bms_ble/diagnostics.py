@@ -10,6 +10,20 @@ from homeassistant.core import HomeAssistant
 
 from .coordinator import JkBmsConfigEntry
 
+REDACTED: str = "**REDACTED**"
+
+
+def _redact_frame(frame: bytes | None) -> str | None:
+    """Return a frame as hex with the settings password bytes removed."""
+    if not frame:
+        return None
+    if len(frame) >= 134 and frame[4] == 0x03:
+        cleaned = bytearray(frame)
+        cleaned[118:134] = b"\x00" * 16
+        cleaned[-1] = sum(cleaned[:-1]) & 0xFF
+        frame = bytes(cleaned)
+    return frame.hex(" ")
+
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant,
@@ -19,6 +33,11 @@ async def async_get_config_entry_diagnostics(
     coordinator = entry.runtime_data
     transport = coordinator.transport
     data = coordinator.data
+    info = asdict(coordinator.device_info) if coordinator.device_info else None
+    if info is not None:
+        info["settings_password"] = REDACTED
+    raw_last = transport.last_frame or (data.raw if data and data.raw else None)
+    last_frame = _redact_frame(raw_last)
     return {
         "address": coordinator.address,
         "name": coordinator.device_name,
@@ -35,18 +54,12 @@ async def async_get_config_entry_diagnostics(
         "last_error": coordinator.last_error,
         "frames": transport.frames,
         "checksum_errors": transport.checksum_errors,
-        "device_info": (
-            asdict(coordinator.device_info) if coordinator.device_info else None
-        ),
+        "device_info": info,
         "settings": (asdict(coordinator.settings) if coordinator.settings else None),
         "cell_data": (
             {key: value for key, value in asdict(data).items() if key != "raw"}
             if data
             else None
         ),
-        "last_frame": (
-            transport.last_frame.hex(" ")
-            if transport.last_frame
-            else (data.raw.hex(" ") if data and data.raw else None)
-        ),
+        "last_frame": last_frame,
     }

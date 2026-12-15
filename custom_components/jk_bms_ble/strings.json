@@ -350,6 +350,12 @@
       },
       "cell_resistance_32": {
         "name": "Cell Resistance 32"
+      },
+      "energy_charged": {
+        "name": "Energy charged"
+      },
+      "energy_discharged": {
+        "name": "Energy discharged"
       }
     },
     "binary_sensor": {

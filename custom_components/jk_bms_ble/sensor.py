@@ -25,6 +25,7 @@ from homeassistant.const import (
     EntityCategory,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
+    UnitOfEnergy,
     UnitOfPower,
     UnitOfTemperature,
 )
@@ -51,6 +52,28 @@ def _aged_capacity(data: CellData) -> float | None:
 
 def _median(values: tuple[float, ...]) -> float | None:
     return round(statistics.median(values), 3) if values else None
+
+
+ENERGY_SENSORS: tuple[SensorEntityDescription, ...] = (
+    SensorEntityDescription(
+        key="energy_charged",
+        translation_key="energy_charged",
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=3,
+        icon="mdi:battery-charging",
+    ),
+    SensorEntityDescription(
+        key="energy_discharged",
+        translation_key="energy_discharged",
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=3,
+        icon="mdi:battery-arrow-down",
+    ),
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -428,6 +451,10 @@ async def async_setup_entry(
         for description in _cell_descriptions(8)
     )
     entities.extend(
+        JkBmsEnergySensor(coordinator, entry, description)
+        for description in ENERGY_SENSORS
+    )
+    entities.extend(
         JkBmsLinkSensor(coordinator, entry, description) for description in LINK_SENSORS
     )
     entities.extend(
@@ -478,6 +505,28 @@ class JkBmsSensor(JkBmsEntity, SensorEntity):
         if self.coordinator.data is None:
             return None
         return self.entity_description.value_fn(self.coordinator.data)
+
+
+class JkBmsEnergySensor(JkBmsEntity, SensorEntity):
+    """An energy counter integrated from the power of the frames."""
+
+    entity_description: SensorEntityDescription
+
+    def __init__(
+        self,
+        coordinator: JkBmsCoordinator,
+        entry: JkBmsConfigEntry,
+        description: SensorEntityDescription,
+    ) -> None:
+        """Initialize the energy sensor."""
+        super().__init__(coordinator, entry, description.key, description)
+
+    @property
+    def native_value(self) -> float:
+        """Return the counter in kWh."""
+        if self.entity_description.key == "energy_charged":
+            return round(self.coordinator.energy_charged, 3)
+        return round(self.coordinator.energy_discharged, 3)
 
 
 class JkBmsLinkSensor(JkBmsEntity, SensorEntity):
