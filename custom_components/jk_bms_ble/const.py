@@ -11,6 +11,7 @@ CONF_MODE: Final = "mode"
 CONF_PASSWORD: Final = "password"
 CONF_ADAPTER: Final = "adapter"
 CONF_INTERVAL: Final = "interval"
+CONF_UPDATE_INTERVAL: Final = "update_interval"
 CONF_ADDRESS: Final = "address"
 CONF_NAME: Final = "name"
 CONF_MARK_OFFLINE: Final = "mark_offline"
@@ -23,6 +24,12 @@ DEFAULT_MODE: Final = MODE_PERSISTENT
 DEFAULT_INTERVAL: Final = 60
 MIN_INTERVAL: Final = 10
 MAX_INTERVAL: Final = 3600
+
+# How often the measurements reach Home Assistant. The BMS pushes about one
+# frame per second; a larger value keeps the recorder quiet (0 = every frame).
+DEFAULT_UPDATE_INTERVAL: Final = 0
+MIN_UPDATE_INTERVAL: Final = 0
+MAX_UPDATE_INTERVAL: Final = 3600
 
 # Availability: mark the entities unavailable without data.
 DEFAULT_MARK_OFFLINE: Final = True

@@ -1,0 +1,35 @@
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "ANN401",  # Any is required for bleak callbacks
+    "ARG001",  # unused arguments in HA callbacks
+    "ARG002",
+    "ARG005",
+    "ASYNC109",
+    "ASYNC110",  # polling loop with sleep is intended
+    "BLE001",   # broad except in the reconnect loop is intended
+    "CPY001",   # no copyright header
+    "COM812",   # conflicts with the formatter
+    "TC001",    # HA style keeps runtime imports
+    "TC002",
+    "TC003",
+    "TRY003",
+    "D203",
+    "D213",
+    "EM101",    # exception messages are literals on purpose
+    "EM102",
+    "FBT003",   # positional booleans in protocols
+    "PLR0913",
+    "PLR0917",
+    "PLR2004",  # magic values in comparisons
+    "S101",
+    "SIM105",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"custom_components/jk_bms_ble/const.py" = ["S105"]
+"tests/*" = ["ANN", "D", "E501", "FBT001", "FBT002", "INP001", "PT", "S", "SLF001", "TRY301"]

@@ -40,11 +40,12 @@
     "step": {
       "init": {
         "title": "Verbindung und Name",
-        "description": "Das BMS gilt als nicht verfügbar, wenn innerhalb der Zeit keine Daten ankommen.\n\n**Name**: benennt Gerät und Entity-IDs um (`sensor.<name>_<messwert>`).",
+        "description": "Das BMS gilt als nicht verfügbar, wenn innerhalb der Zeit keine Daten ankommen.\n\n**Name**: benennt Gerät und Entity-IDs um (`sensor.<name>_<messwert>`).\n\n**Aktualisierung alle**: wie oft die Messwerte an Home Assistant gehen. Das BMS sendet etwa einen Frame pro Sekunde, 0 schreibt also eine Zeile pro Sekunde in den Recorder. 30 oder 60 halten die Historie klein; Schalter und Passwort antworten weiterhin sofort.",
         "data": {
           "mark_offline": "Ohne Daten als nicht verfügbar markieren",
           "offline_after": "Offline nach",
-          "name": "Name (Gerät und Entity-IDs)"
+          "name": "Name (Gerät und Entity-IDs)",
+          "update_interval": "Aktualisierung alle (Sekunden, 0 = jede Meldung)"
         }
       }
     },

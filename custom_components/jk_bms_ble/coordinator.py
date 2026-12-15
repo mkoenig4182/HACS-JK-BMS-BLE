@@ -26,10 +26,12 @@ from .const import (
     CONF_MODE,
     CONF_OFFLINE_AFTER,
     CONF_PASSWORD,
+    CONF_UPDATE_INTERVAL,
     DEFAULT_INTERVAL,
     DEFAULT_MARK_OFFLINE,
     DEFAULT_MODE,
     DEFAULT_OFFLINE_AFTER,
+    DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
     HANDSHAKE_TIMEOUT,
     MAX_CONNECT_ATTEMPTS,
@@ -99,6 +101,12 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             entry.options.get(CONF_MARK_OFFLINE, DEFAULT_MARK_OFFLINE)
         )
         self._offline_after = self._offline_seconds(mode, interval)
+        # Publish at most every N seconds: the BMS pushes a frame per second
+        # and every frame would be a recorder entry (0 = publish every frame).
+        self._publish_interval = self._interval_option(entry)
+        self._publish_timer: asyncio.TimerHandle | None = None
+        self._last_publish = 0.0
+        self._pending_data: CellData | None = None
         self._available = False
         self._offline_timer: asyncio.TimerHandle | None = None
         self.last_data_at: float | None = None
@@ -138,6 +146,16 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
     def offline_after(self) -> float:
         """Return the seconds without data after which the BMS is offline."""
         return self._offline_after
+
+    def _interval_option(self, entry: ConfigEntry) -> float:
+        """Return the configured update interval in seconds."""
+        try:
+            value = float(
+                entry.options.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL)
+            )
+        except (TypeError, ValueError):
+            return float(DEFAULT_UPDATE_INTERVAL)
+        return max(0.0, value)
 
     def _offline_seconds(self, mode: str, interval: int) -> float:
         """Return the grace period; an interval mode needs at least two polls."""
@@ -191,6 +209,10 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         if self._offline_timer is not None:
             self._offline_timer.cancel()
             self._offline_timer = None
+        if self._publish_timer is not None:
+            self._publish_timer.cancel()
+            self._publish_timer = None
+        self._pending_data = None
         self._available = False
         self._unregister_scan()
         await self._transport.async_disconnect()
@@ -200,6 +222,31 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
     def _handle_cell_data(self, data: CellData) -> None:
         self._note_frame()
         self.frame_count += 1
+        self._pending_data = data
+        now = self.hass.loop.time()
+        if (
+            self._publish_interval <= 0
+            or now - self._last_publish >= self._publish_interval
+        ):
+            self._async_publish()
+            return
+        # The frame is kept, only the hand-over to the entities waits: the
+        # recorder does not need one entry per second.
+        if self._publish_timer is None:
+            delay = self._publish_interval - (now - self._last_publish)
+            self._publish_timer = self.hass.loop.call_later(delay, self._async_publish)
+
+    @callback
+    def _async_publish(self) -> None:
+        """Hand the last frame over to the entities."""
+        if self._publish_timer is not None:
+            self._publish_timer.cancel()
+            self._publish_timer = None
+        data = self._pending_data
+        if data is None:
+            return
+        self._pending_data = None
+        self._last_publish = self.hass.loop.time()
         self.async_set_updated_data(data)
 
     @callback

@@ -39,11 +39,12 @@
     "step": {
       "init": {
         "title": "Connection and name",
-        "description": "The BMS is marked as unavailable when no data arrives within the given time.\n\n**Name**: renames the device and its entity ids (`sensor.<name>_<measurement>`).",
+        "description": "The BMS is marked as unavailable when no data arrives within the given time.\n\n**Name**: renames the device and its entity ids (`sensor.<name>_<measurement>`).\n\n**Update every**: how often the measurements reach Home Assistant. The BMS sends about one frame per second, so 0 fills the recorder with one entry per second. 30 or 60 keeps the history small; the switches and the password still answer at once.",
         "data": {
           "mark_offline": "Mark as unavailable without data",
           "offline_after": "Offline after",
-          "name": "Name (device and entity ids)"
+          "name": "Name (device and entity ids)",
+          "update_interval": "Update every (seconds, 0 = every message)"
         }
       }
     },

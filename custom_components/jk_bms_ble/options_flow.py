@@ -27,14 +27,18 @@ from .const import (
     CONF_NAME,
     CONF_OFFLINE_AFTER,
     CONF_PASSWORD,
+    CONF_UPDATE_INTERVAL,
     DEFAULT_INTERVAL,
     DEFAULT_MARK_OFFLINE,
     DEFAULT_MODE,
     DEFAULT_OFFLINE_AFTER,
+    DEFAULT_UPDATE_INTERVAL,
     MAX_INTERVAL,
     MAX_OFFLINE_AFTER,
+    MAX_UPDATE_INTERVAL,
     MIN_INTERVAL,
     MIN_OFFLINE_AFTER,
+    MIN_UPDATE_INTERVAL,
     MODE_INTERVAL,
     MODE_PERSISTENT,
 )
@@ -108,6 +112,20 @@ class JkBmsOptionsFlow(OptionsFlow):
                         NumberSelectorConfig(
                             min=MIN_INTERVAL,
                             max=MAX_INTERVAL,
+                            step=5,
+                            unit_of_measurement="s",
+                            mode=NumberSelectorMode.BOX,
+                        )
+                    ),
+                    vol.Required(
+                        CONF_UPDATE_INTERVAL,
+                        default=options.get(
+                            CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL
+                        ),
+                    ): NumberSelector(
+                        NumberSelectorConfig(
+                            min=MIN_UPDATE_INTERVAL,
+                            max=MAX_UPDATE_INTERVAL,
                             step=5,
                             unit_of_measurement="s",
                             mode=NumberSelectorMode.BOX,

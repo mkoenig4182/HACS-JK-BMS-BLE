@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.7
+
+- **Aktualisierungsintervall (neu):** neues Feld „Aktualisierung alle“ in
+  *Konfigurieren*. Das BMS sendet etwa einen Frame pro Sekunde; 0 = jeder Frame
+  (bisheriges Verhalten), 30 oder 60 = nur alle 30/60 s an Home Assistant und
+  damit auch in den Recorder. Der Funkkontakt bleibt offen, Schalter und
+  Passwort antworten weiterhin sofort
+- Das Verbindungsintervall (Modus „Intervall“) bleibt davon getrennt
+
 ## 0.6.6
 
 - **Umbenennen korrigiert:** die Basis eines Entity-Namens kommt jetzt aus dem
