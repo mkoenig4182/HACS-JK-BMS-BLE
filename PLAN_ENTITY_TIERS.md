@@ -106,6 +106,11 @@ Jede Gruppe lebt in einer Sektion: `Leistungssensoren`, `Statussensoren`,
 - **Beschreibungen:** gleiche Funktion schreibt `description=` aus
   `strings.json` (DE) ins Register, damit „Einstellungen → Entitäten“ und der
   Zahnrad-Dialog einen Text zeigen (`EN` analog auf Englisch).
+- **Grenze der Sichtbarkeit:** `disabled_by` aus dem Register verhindert die
+  Anzeige und den Zustand beim Setup/Reload – nicht, wenn eine Entität erst
+  später dynamisch entsteht (Zeit synchronisieren, sobald die Geräteinfo
+  eintrifft). Solche Entitäten
+  sind die Ausnahme (bisher nur der Uhr-Button).
 - **Migration 6:** Bestandsschutz. `entity_mode=expert`, `entity_groups` = alle
   Gruppen → nichts verschwindet beim Update. Danach One-Shot per REST auf
   `default` für `Diy360L`/`Diy360R`.

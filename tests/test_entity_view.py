@@ -301,7 +301,7 @@ def test_clock_button_is_a_config_entity() -> None:
 async def test_clock_button_appears_once_the_identity_is_known(
     hass: HomeAssistant,
 ) -> None:
-    """A BMS with a clock gets the button; it is part of the configuration."""
+    """A BMS with a clock gets the button entity (registry entry)."""
     cell_data, settings, _info = transport_frames()
     info = bytearray(_device_info_frame(cell_data))
     info[163] |= 0x10  # the BMS reports a real-time clock
@@ -313,5 +313,21 @@ async def test_clock_button_appears_once_the_identity_is_known(
     registry = er.async_get(hass)
     entity_id = registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}-sync_clock")
     assert entity_id == "button.battery_sync_clock"
-    state = hass.states.get(entity_id)
-    assert state is not None, "the clock button is not shown"
+
+
+async def test_clock_button_is_shown_in_the_expert_view(hass: HomeAssistant) -> None:
+    """The button appears only when the configuration group is visible."""
+    cell_data, settings, _info = transport_frames()
+    info = bytearray(_device_info_frame(cell_data))
+    info[163] |= 0x10
+    info[299] = protocol.checksum(info[:299])
+    entry = await _setup(hass, FakeTransport(cell_data, settings, bytes(info)))
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, CONF_ENTITY_MODE: MODE_EXPERT}
+    )
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}-sync_clock")
+    assert entity_id == "button.battery_sync_clock"
+    assert hass.states.get(entity_id) is not None, "the clock button is not shown"
