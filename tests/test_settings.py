@@ -10,6 +10,7 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity import Entity
 from test_integration import (
     ADDRESS,
     TEST_PASSWORD,
@@ -22,6 +23,7 @@ from test_integration import (
 
 from custom_components.jk_bms_ble import async_migrate_entry, diagnostics, protocol
 from custom_components.jk_bms_ble.const import CONF_ADDRESS, DOMAIN
+from custom_components.jk_bms_ble.entity import JkBmsEntity
 from custom_components.jk_bms_ble.protocol import (
     NUMBER_SETTINGS,
     SETTINGS_BY_REGISTER,
@@ -265,7 +267,7 @@ async def test_migration_removes_old_capacity_sensor(hass: HomeAssistant) -> Non
         disabled_by=er.RegistryEntryDisabler.USER,
     )
     assert await async_migrate_entry(hass, entry) is True
-    assert entry.version == 4
+    assert entry.version == 5
     assert (
         registry.async_get_entity_id(
             "sensor", DOMAIN, f"{ADDRESS}-nominal_capacity_settings"
@@ -286,3 +288,44 @@ def test_every_writable_setting_matches_the_decoder() -> None:
     for item in NUMBER_SETTINGS:
         assert item.kind == "number"
         assert hasattr(protocol.Settings(), item.field), item.key
+
+
+def test_entity_suggests_english_object_id_base() -> None:
+    """The suggested object id ignores the active language."""
+    entity = object.__new__(JkBmsEntity)
+    entity._object_id_key = "connection_status"
+    assert entity.suggested_object_id == "Connection status"
+    assert JkBmsEntity.suggested_object_id is not Entity.suggested_object_id
+
+
+async def test_migration_v4_renames_localized_entity_ids(hass: HomeAssistant) -> None:
+    """Version 4 renames 0.7.0 entities created from localized names."""
+    entry = config_entries.ConfigEntry(
+        version=4,
+        minor_version=1,
+        domain=DOMAIN,
+        title="Battery",
+        data={CONF_ADDRESS: ADDRESS},
+        source=config_entries.SOURCE_BLUETOOTH,
+        unique_id="C8:47:80:2A:3B:51",
+        discovery_keys={},
+        options={},
+        subentries_data={},
+    )
+    hass.config_entries._entries[entry.entry_id] = entry
+    registry = er.async_get(hass)
+    old = registry.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{ADDRESS}-connection_status",
+        config_entry=entry,
+        suggested_object_id="battery_verbindungsstatus",
+        translation_key="connection_status",
+    )
+    assert old.entity_id == "sensor.battery_verbindungsstatus"
+    assert await async_migrate_entry(hass, entry) is True
+    assert entry.version == 5
+    assert (
+        registry.async_get_entity_id("sensor", DOMAIN, f"{ADDRESS}-connection_status")
+        == "sensor.battery_connection_status"
+    )

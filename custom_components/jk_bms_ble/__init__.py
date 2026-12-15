@@ -23,7 +23,7 @@ from .naming import async_rename_entities
 _LOGGER = logging.getLogger(__name__)
 
 # Version of the config entry layout (and of the entity cleanup).
-MIGRATION_VERSION = 4
+MIGRATION_VERSION = 5
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -164,6 +164,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.config_entries.async_update_entry(entry, version=3)
     if entry.version == 3:
         _async_migrate_v3_entities(hass, entry)
+        hass.config_entries.async_update_entry(entry, version=4)
+    if entry.version == 4:
+        # 0.7.0 created new entities from the German display name; restore the
+        # English base ids (existing legacy ids already match the target).
+        async_rename_entities(hass, entry.entry_id, entry.title)
         hass.config_entries.async_update_entry(entry, version=MIGRATION_VERSION)
     return True
 

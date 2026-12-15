@@ -57,14 +57,19 @@ class JkBmsEntity(CoordinatorEntity[JkBmsCoordinator]):
         """
         super().__init__(coordinator)
         self._attr_unique_id = f"{coordinator.address}-{key}"
+        self._object_id_key = key
         if description is not None:
             self.entity_description = description
-        # The entity id is built from this name (with the device name in
-        # front). Derived from the stored translation, so it does not depend on
-        # the language and never falls back to a device class name.
-        base = OBJECT_ID_BASES.get(key)
-        if base:
-            self._attr_object_id_base = base
+
+    @property
+    def suggested_object_id(self) -> str | None:
+        """Return the language independent base of the entity id.
+
+        Home Assistant derives the entity id from the localized name unless
+        the entity suggests one. The stored English name keeps the entity id
+        English on every language (the display name stays translated).
+        """
+        return OBJECT_ID_BASES.get(self._object_id_key)
 
     @property
     def available(self) -> bool:

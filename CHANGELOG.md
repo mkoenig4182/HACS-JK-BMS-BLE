@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.1
+
+- **Entity-IDs bleiben englisch:** Home Assistant leitet Entity-IDs sonst aus
+  dem übersetzten Anzeigenamen ab (deutsche IDs wie `…_verbindungsstatus`).
+  Jetzt wird die gespeicherte englische Basis vorgeschlagen; Anzeigenamen
+  bleiben weiterhin Deutsch/Englisch übersetzt
+- **Migration 5:** bereits mit 0.7.0 auf Deutsch angelegte Entity-IDs (u. a.
+  Energiezähler, neue Sensoren, Number-/Select-/Switch-Einstellungen) werden
+  auf die englischen IDs umbenannt; selbst umbenannte Entities bleiben unberührt
+
 ## 0.7.0
 
 - **Volle Sensor-Abdeckung:** alle Werte des JK02_32S-Frames als Entitäten,
