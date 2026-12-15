@@ -126,9 +126,6 @@
       "faults": {
         "name": "Aktive Alarme"
       },
-      "nominal_capacity_settings": {
-        "name": "Eingestellte Kapazität"
-      },
       "device_model": {
         "name": "Modell"
       },
@@ -356,6 +353,238 @@
       },
       "energy_discharged": {
         "name": "Entladene Energie"
+      },
+      "fault_names": {
+        "name": "Aktive Fehlernamen"
+      },
+      "temperature_3": {
+        "name": "Zelltemperatur 3"
+      },
+      "temperature_4": {
+        "name": "Zelltemperatur 4"
+      },
+      "temperature_5": {
+        "name": "Zelltemperatur 5"
+      },
+      "heating_current": {
+        "name": "Heizstrom"
+      },
+      "device_time": {
+        "name": "Gerätezeit"
+      },
+      "enabled_cells_mask": {
+        "name": "Aktive Zellenmaske"
+      },
+      "temperature_sensor_presence": {
+        "name": "Temperatursensor-Maske"
+      },
+      "wire_resistance_warning": {
+        "name": "Warnung Zellkabelwiderstand"
+      },
+      "user_alarm": {
+        "name": "Benutzeralarm 1"
+      },
+      "user_alarm_2": {
+        "name": "Benutzeralarm 2"
+      },
+      "switch_status_mask": {
+        "name": "Schalterstatus-Maske"
+      },
+      "discharge_current_correction": {
+        "name": "Entladestrom-Korrektur"
+      },
+      "charge_current_sensor_voltage": {
+        "name": "Spannung Ladestromsensor"
+      },
+      "discharge_current_sensor_voltage": {
+        "name": "Spannung Entladestromsensor"
+      },
+      "battery_voltage_correction": {
+        "name": "Batteriespannungs-Korrektur"
+      },
+      "battery_voltage_raw": {
+        "name": "Batteriespannung Rohwert"
+      },
+      "detail_log_count": {
+        "name": "Anzahl Detailprotokolle"
+      },
+      "charge_status_time": {
+        "name": "Ladezustandszeit"
+      },
+      "charge_status": {
+        "name": "Ladezustandscode"
+      },
+      "cell_type": {
+        "name": "Zelltyp"
+      },
+      "frame_counter": {
+        "name": "Frame-Zähler"
+      },
+      "smart_sleep_countdown": {
+        "name": "Smart-Sleep-Countdown"
+      },
+      "emergency_time_countdown": {
+        "name": "Notfall-Countdown"
+      },
+      "discharge_ocp_recovery_countdown": {
+        "name": "Entlade-OCP-Erholungs-Countdown"
+      },
+      "discharge_scp_recovery_countdown": {
+        "name": "Entlade-Kurzschluss-Erholungs-Countdown"
+      },
+      "charge_ocp_recovery_countdown": {
+        "name": "Lade-OCP-Erholungs-Countdown"
+      },
+      "charge_scp_recovery_countdown": {
+        "name": "Lade-Kurzschluss-Erholungs-Countdown"
+      },
+      "cell_uvp_recovery_countdown": {
+        "name": "Zell-UVP-Erholungs-Countdown"
+      },
+      "cell_ovp_recovery_countdown": {
+        "name": "Zell-OVP-Erholungs-Countdown"
+      },
+      "device_name": {
+        "name": "Gerätename"
+      },
+      "device_hardware_version": {
+        "name": "Hardware-Version"
+      },
+      "device_software_version": {
+        "name": "Software-Version"
+      },
+      "device_serial_number": {
+        "name": "Seriennummer"
+      },
+      "device_power_on_count": {
+        "name": "Einschaltzähler"
+      },
+      "device_user_data": {
+        "name": "Benutzerdaten"
+      },
+      "device_user_data_2": {
+        "name": "Benutzerdaten 2"
+      },
+      "device_supported_commands": {
+        "name": "Unterstützte Befehle"
+      },
+      "device_has_clock": {
+        "name": "Hat Uhr"
+      },
+      "device_address": {
+        "name": "Geräteadresse"
+      },
+      "settings_controls": {
+        "name": "Steuerflags"
+      },
+      "data_field_enable_control": {
+        "name": "Datenfeld-Steuerung"
+      },
+      "connection_status": {
+        "name": "Verbindungsstatus",
+        "state": {
+          "online": "Online",
+          "offline": "Offline"
+        }
+      },
+      "last_error": {
+        "name": "Letzter Fehler"
+      },
+      "wire_resistance_1": {
+        "name": "Kabelwiderstand 1"
+      },
+      "wire_resistance_2": {
+        "name": "Kabelwiderstand 2"
+      },
+      "wire_resistance_3": {
+        "name": "Kabelwiderstand 3"
+      },
+      "wire_resistance_4": {
+        "name": "Kabelwiderstand 4"
+      },
+      "wire_resistance_5": {
+        "name": "Kabelwiderstand 5"
+      },
+      "wire_resistance_6": {
+        "name": "Kabelwiderstand 6"
+      },
+      "wire_resistance_7": {
+        "name": "Kabelwiderstand 7"
+      },
+      "wire_resistance_8": {
+        "name": "Kabelwiderstand 8"
+      },
+      "wire_resistance_9": {
+        "name": "Kabelwiderstand 9"
+      },
+      "wire_resistance_10": {
+        "name": "Kabelwiderstand 10"
+      },
+      "wire_resistance_11": {
+        "name": "Kabelwiderstand 11"
+      },
+      "wire_resistance_12": {
+        "name": "Kabelwiderstand 12"
+      },
+      "wire_resistance_13": {
+        "name": "Kabelwiderstand 13"
+      },
+      "wire_resistance_14": {
+        "name": "Kabelwiderstand 14"
+      },
+      "wire_resistance_15": {
+        "name": "Kabelwiderstand 15"
+      },
+      "wire_resistance_16": {
+        "name": "Kabelwiderstand 16"
+      },
+      "wire_resistance_17": {
+        "name": "Kabelwiderstand 17"
+      },
+      "wire_resistance_18": {
+        "name": "Kabelwiderstand 18"
+      },
+      "wire_resistance_19": {
+        "name": "Kabelwiderstand 19"
+      },
+      "wire_resistance_20": {
+        "name": "Kabelwiderstand 20"
+      },
+      "wire_resistance_21": {
+        "name": "Kabelwiderstand 21"
+      },
+      "wire_resistance_22": {
+        "name": "Kabelwiderstand 22"
+      },
+      "wire_resistance_23": {
+        "name": "Kabelwiderstand 23"
+      },
+      "wire_resistance_24": {
+        "name": "Kabelwiderstand 24"
+      },
+      "wire_resistance_25": {
+        "name": "Kabelwiderstand 25"
+      },
+      "wire_resistance_26": {
+        "name": "Kabelwiderstand 26"
+      },
+      "wire_resistance_27": {
+        "name": "Kabelwiderstand 27"
+      },
+      "wire_resistance_28": {
+        "name": "Kabelwiderstand 28"
+      },
+      "wire_resistance_29": {
+        "name": "Kabelwiderstand 29"
+      },
+      "wire_resistance_30": {
+        "name": "Kabelwiderstand 30"
+      },
+      "wire_resistance_31": {
+        "name": "Kabelwiderstand 31"
+      },
+      "wire_resistance_32": {
+        "name": "Kabelwiderstand 32"
       }
     },
     "binary_sensor": {
@@ -376,6 +605,18 @@
       },
       "fault": {
         "name": "Problem"
+      },
+      "precharging": {
+        "name": "Vorladen"
+      },
+      "heater": {
+        "name": "Heizung"
+      },
+      "charger_plugged": {
+        "name": "Ladegerät angeschlossen"
+      },
+      "pcl_module": {
+        "name": "PCL-Modul"
       }
     },
     "switch": {
@@ -387,6 +628,166 @@
       },
       "balancer": {
         "name": "Balancer"
+      },
+      "heating_switch": {
+        "name": "Heizung"
+      },
+      "disable_temperature_sensors": {
+        "name": "Temperatursensoren deaktivieren"
+      },
+      "gps_heartbeat": {
+        "name": "GPS-Heartbeat"
+      },
+      "display_always_on": {
+        "name": "Display immer an"
+      },
+      "special_charger": {
+        "name": "Spezialladegerät"
+      },
+      "smart_sleep": {
+        "name": "Smart Sleep"
+      },
+      "disable_pcl_module": {
+        "name": "PCL-Modul deaktivieren"
+      },
+      "timed_stored_data": {
+        "name": "Zeitgesteuerte Speicherung"
+      },
+      "charging_float_mode": {
+        "name": "Lade-Erhaltungsmodus"
+      },
+      "dry_contact_alarm_intermittent": {
+        "name": "Trockenkontakt-Alarm intermittierend"
+      },
+      "discharge_ocp_ii": {
+        "name": "Entlade-OCP II"
+      },
+      "discharge_ocp_iii": {
+        "name": "Entlade-OCP III"
+      },
+      "gps_locked_charging": {
+        "name": "GPS-gesperrtes Laden"
+      },
+      "gps_locked_discharging": {
+        "name": "GPS-gesperrtes Entladen"
+      }
+    },
+    "number": {
+      "smart_sleep_voltage": {
+        "name": "Smart-Sleep-Spannung"
+      },
+      "cell_undervoltage_protection": {
+        "name": "Zell-Unterspannungsschutz"
+      },
+      "cell_undervoltage_recovery": {
+        "name": "Zell-Unterspannung-Erholung"
+      },
+      "cell_overvoltage_protection": {
+        "name": "Zell-Überspannungsschutz"
+      },
+      "cell_overvoltage_recovery": {
+        "name": "Zell-Überspannung-Erholung"
+      },
+      "balance_trigger_voltage": {
+        "name": "Balancing-Auslösespannung"
+      },
+      "cell_soc100_voltage": {
+        "name": "SOC-100%-Spannung"
+      },
+      "cell_soc0_voltage": {
+        "name": "SOC-0%-Spannung"
+      },
+      "cell_request_charge_voltage": {
+        "name": "Ladespannung anfordern"
+      },
+      "cell_request_float_voltage": {
+        "name": "Erhaltungsspannung anfordern"
+      },
+      "power_off_voltage": {
+        "name": "Abschaltschwelle"
+      },
+      "max_charge_current": {
+        "name": "Max. Ladestrom"
+      },
+      "charge_ocp_delay": {
+        "name": "Lade-OCP-Verzögerung"
+      },
+      "charge_ocp_recovery_time": {
+        "name": "Lade-OCP-Erholungszeit"
+      },
+      "max_discharge_current": {
+        "name": "Max. Entladestrom"
+      },
+      "discharge_ocp_delay": {
+        "name": "Entlade-OCP-Verzögerung"
+      },
+      "discharge_ocp_recovery_time": {
+        "name": "Entlade-OCP-Erholungszeit"
+      },
+      "short_circuit_protection_recovery_time": {
+        "name": "Kurzschlussschutz-Erholungszeit"
+      },
+      "max_balance_current": {
+        "name": "Max. Balancerstrom"
+      },
+      "charge_overtemperature_protection": {
+        "name": "Lade-Übertemperaturschutz"
+      },
+      "charge_overtemperature_recovery": {
+        "name": "Lade-Übertemperatur-Erholung"
+      },
+      "discharge_overtemperature_protection": {
+        "name": "Entlade-Übertemperaturschutz"
+      },
+      "discharge_overtemperature_recovery": {
+        "name": "Entlade-Übertemperatur-Erholung"
+      },
+      "charge_undertemperature_protection": {
+        "name": "Lade-Untertemperaturschutz"
+      },
+      "charge_undertemperature_recovery": {
+        "name": "Lade-Untertemperatur-Erholung"
+      },
+      "mosfet_overtemperature_protection": {
+        "name": "MOSFET-Übertemperaturschutz"
+      },
+      "mosfet_overtemperature_recovery": {
+        "name": "MOSFET-Übertemperatur-Erholung"
+      },
+      "cell_count": {
+        "name": "Zellenzahl"
+      },
+      "nominal_capacity_settings": {
+        "name": "Nennkapazität"
+      },
+      "scp_delay": {
+        "name": "Kurzschlussschutz-Verzögerung"
+      },
+      "balancing_start_voltage": {
+        "name": "Balancing-Startspannung"
+      },
+      "discharge_precharge_time": {
+        "name": "Entlade-Vorladezeit"
+      },
+      "heating_start_temperature": {
+        "name": "Heizung Starttemperatur"
+      },
+      "heating_stop_temperature": {
+        "name": "Heizung Stopptemperatur"
+      },
+      "smart_sleep_delay": {
+        "name": "Smart-Sleep-Verzögerung"
+      },
+      "discharge_undertemperature_protection": {
+        "name": "Entlade-Untertemperaturschutz"
+      },
+      "discharge_undertemperature_recovery": {
+        "name": "Entlade-Untertemperatur-Erholung"
+      }
+    },
+    "select": {
+      "multiplexed_port_mode": {
+        "name": "Multiplexer-Anschlussmodus"
       }
     }
   }

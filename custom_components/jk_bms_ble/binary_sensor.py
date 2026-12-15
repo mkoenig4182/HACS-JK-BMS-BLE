@@ -70,7 +70,40 @@ BINARY_SENSORS: tuple[JkBmsBinarySensorDescription, ...] = (
         key="fault",
         translation_key="fault",
         device_class=BinarySensorDeviceClass.PROBLEM,
+        entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: bool(data.errors),
+    ),
+    JkBmsBinarySensorDescription(
+        key="precharging",
+        translation_key="precharging",
+        device_class=BinarySensorDeviceClass.RUNNING,
+        icon="mdi:lightning-bolt",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.precharging,
+    ),
+    JkBmsBinarySensorDescription(
+        key="heater",
+        translation_key="heater",
+        device_class=BinarySensorDeviceClass.HEAT,
+        icon="mdi:radiator",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.heater,
+    ),
+    JkBmsBinarySensorDescription(
+        key="charger_plugged",
+        translation_key="charger_plugged",
+        device_class=BinarySensorDeviceClass.PLUG,
+        icon="mdi:power-plug",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.charger_plugged,
+    ),
+    JkBmsBinarySensorDescription(
+        key="pcl_module",
+        translation_key="pcl_module",
+        device_class=BinarySensorDeviceClass.RUNNING,
+        icon="mdi:chip",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.pcl_module,
     ),
 )
 
@@ -108,3 +141,11 @@ class JkBmsBinarySensor(JkBmsEntity, BinarySensorEntity):
         if self.coordinator.data is None:
             return None
         return self.entity_description.value_fn(self.coordinator.data)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object] | None:
+        """Expose the alarm names of the problem sensor."""
+        if self.entity_description.key != "fault":
+            return None
+        data = self.coordinator.data
+        return {"faults": list(data.faults) if data else []}

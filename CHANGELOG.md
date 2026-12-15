@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.7.0
+
+- **Volle Sensor-Abdeckung:** alle Werte des JK02_32S-Frames als Entitäten,
+  u. a. Temperaturen 3–5, Heizstrom, Gerätezeit, aktive Zell-/Temperaturmasken,
+  Schalterstatus, Roh-/Korrekturspannungen, Ladezustandscode, Zelltyp,
+  Frame-Zähler, alle Countdowns, Geräteinfo-Felder (Modell, Hardware, Software,
+  Seriennummer, Einschaltzähler, Benutzerdaten, unterstützte Befehle, Uhr),
+  Kabelwiderstände 1–32 und Steuerflags
+- **Einstellungen schreibbar (Vollkontrolle):** Zellspannungs-/SOC-/Leistungs-
+  schwellen, Ströme, OCP/SCP-Verzögerungen und -Erholzeiten, Temperatur-
+  schutzwerte, Zellenzahl, Nennkapazität, Heizung, Balancing, Smart Sleep,
+  Portmodus und weitere Schalter als Number-/Select-/Switch-Entitäten
+- **Sicherheitsgrenzen:** jede Änderung braucht ACK-Status `0x01` und einen
+  neuen Settings-Frame mit passendem Wert; Bereichsprüfung und Befehls-Bitmaske
+  blockieren Unzulässiges vor dem Senden. Kalibrierung, Werksreset, Daten
+  löschen, Notfallbefehl, Passwort ändern und Zellchemie-Presets sind bewusst
+  nicht als Entität vorhanden
+- **Immer verfügbare Verbindungsdiagnose:** `connection_status` (`online` /
+  `offline`) mit `last_error`, `last_data_at` und `offline_after` sowie
+  Text-Sensor `last_error`; Mess- und Steuerentitäten bleiben bei fehlenden
+  Daten `unavailable`
+- **Kategorien & Namen:** schreibbare Systemeinstellungen sind `config`,
+  Systemdiagnose/-infos `diagnostic`, Messwerte normale Sensoren; Entity-Keys
+  und -IDs englisch, Anzeigenamen auf Deutsch und Englisch
+- **Migration 4:** der alte schreibgeschützte Nennkapazitäts-Sensor wird
+  entfernt (ersetzt durch die Number-Entität); Lade-/Entladeleistung und
+  Zellwiderstände sind standardmäßig aktiviert
+
 ## 0.6.9
 
 - **Energiezähler (neu):** „Geladene Energie“ und „Entladene Energie“ in kWh

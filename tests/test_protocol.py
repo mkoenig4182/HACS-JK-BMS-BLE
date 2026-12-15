@@ -134,3 +134,85 @@ def test_temperature_not_connected() -> None:
     """A disconnected probe reported as -200 °C becomes None."""
     assert protocol._temperature(-2000) is None
     assert protocol._temperature(253) == 25.3
+
+
+def test_decode_settings_fields(settings_frame: bytes) -> None:
+    """The settings decoder exposes all control and protection fields."""
+    settings = protocol.decode_settings(settings_frame)
+    assert settings.smart_sleep_voltage == pytest.approx(3.5)
+    assert settings.cell_undervoltage_protection == pytest.approx(2.6)
+    assert settings.cell_overvoltage_protection == pytest.approx(3.6)
+    assert settings.max_charge_current == pytest.approx(150.0)
+    assert settings.max_discharge_current == pytest.approx(200.0)
+    assert settings.nominal_capacity == pytest.approx(360.0)
+    assert settings.cell_count == 8
+    assert settings.device_address == 1
+    assert settings.display_always_on is True
+    assert settings.disable_pcl_module is True
+    assert settings.discharge_ocp_ii is True
+    assert settings.heating_switch is False
+    assert settings.heating_start_temperature == 2
+    assert settings.heating_stop_temperature == 5
+    assert settings.smart_sleep_delay == 24
+    assert settings.discharge_undertemperature_protection == -35
+    assert settings.discharge_undertemperature_recovery == -30
+
+
+def test_decode_cell_data_new_fields(cell_data_frame: bytes) -> None:
+    """The extended cell data decoder fills the diagnostic fields."""
+    data = protocol.decode_cell_data(cell_data_frame)
+    assert data.enabled_cells_mask == 0xFF
+    assert data.temperature_sensor_presence == 0xFF
+    assert data.temperature_3 is None
+    assert data.temperature_4 is None
+    assert data.temperature_5 == pytest.approx(13.4)
+    assert data.heater is False
+    assert data.precharging is False
+    assert data.charger_plugged is False
+    assert data.pcl_module is False
+    assert data.device_time > 1_700_000_000
+    assert data.frame_counter == cell_data_frame[5]
+
+
+def test_setting_encode_and_match(settings_frame: bytes) -> None:
+    """Encoders use the scale and readback comparison tolerates rounding."""
+    settings = protocol.decode_settings(settings_frame)
+    by_key = {item.key: item for item in protocol.WRITABLE_SETTINGS}
+    definition = by_key["max_charge_current"]
+    assert protocol.encode_setting_value(definition, 150.0) == 150000
+    assert protocol.setting_matches(definition, settings, 150.0) is True
+    assert protocol.setting_matches(definition, settings, 151.0) is False
+    switch = by_key["heating_switch"]
+    assert protocol.encode_setting_value(switch, True) == 1
+    assert protocol.setting_matches(switch, settings, False) is True
+    select = by_key["multiplexed_port_mode"]
+    assert protocol.encode_setting_value(select, "RS485") == 1
+    assert protocol.setting_matches(select, settings, "CAN") is True
+    temperature = by_key["charge_overtemperature_protection"]
+    assert protocol.encode_setting_value(temperature, -5.5) == -55
+
+
+def test_supported_commands_bitmask(cell_data_frame: bytes) -> None:
+    """Supported commands use bit N of the little-endian mask in the frame."""
+    frame = bytearray(cell_data_frame)
+    frame[4] = protocol.FRAME_DEVICE_INFO
+    mask = (1 << protocol.REG_CHARGING_SWITCH) | (1 << protocol.REG_NOMINAL_CAPACITY)
+    frame[150:182] = mask.to_bytes(32, "little")
+    frame[299] = protocol.checksum(frame[:299])
+    info = protocol.decode_device_info(bytes(frame))
+    assert info.supported_commands_reported is True
+    assert info.supports_command(protocol.REG_CHARGING_SWITCH) is True
+    assert info.supports_command(protocol.REG_NOMINAL_CAPACITY) is True
+    assert info.supports_command(protocol.REG_PORT_MODE) is False
+    assert protocol.DeviceInfo().supports_command(protocol.REG_PORT_MODE) is True
+
+
+def test_acknowledgements_keep_status() -> None:
+    """Acknowledgement frames expose the status byte."""
+    frame = bytearray(20)
+    frame[0:4] = protocol.COMMAND_HEADER
+    frame[4] = protocol.ACK_READY
+    frame[5] = 1
+    frame[6] = 0x02
+    frame[19] = protocol.checksum(frame[:19])
+    assert protocol.find_acknowledgements(bytes(frame)) == ((0x02, 0),)

@@ -1,8 +1,8 @@
 """Switch platform for the JK-BMS BLE integration.
 
-Only the three documented holding registers of the JK02_32S layout are
-available. Each write is confirmed by the settings frame the BMS sends back,
-a rejected or ignored write raises an error instead of pretending success.
+Every switch is a writable setting of the JK02_32S layout. Each write is
+confirmed by an acknowledgement and the settings frame the BMS sends back; a
+rejected or ignored write raises an error instead of pretending success.
 """
 
 from __future__ import annotations
@@ -16,13 +16,21 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import JkBmsConfigEntry, JkBmsCoordinator
 from .entity import JkBmsEntity
-from .protocol import (
-    REG_BALANCER_SWITCH,
-    REG_CHARGING_SWITCH,
-    REG_DISCHARGING_SWITCH,
-)
+from .protocol import SWITCH_SETTINGS, SettingDefinition
 
 PARALLEL_UPDATES = 1
+
+_SWITCH_ICONS = {
+    "charging_mosfet": "mdi:battery-charging",
+    "discharging_mosfet": "mdi:battery-arrow-down",
+    "balancer": "mdi:seesaw",
+    "heating_switch": "mdi:radiator",
+    "display_always_on": "mdi:monitor",
+    "smart_sleep": "mdi:sleep",
+    "special_charger": "mdi:ev-station",
+    "gps_heartbeat": "mdi:crosshairs-gps",
+}
+_DEFAULT_ICON = "mdi:toggle-switch"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -30,29 +38,19 @@ class JkBmsSwitchDescription(SwitchEntityDescription):
     """Describe a JK BMS switch."""
 
     register: int
+    definition: SettingDefinition
 
 
-SWITCHES: tuple[JkBmsSwitchDescription, ...] = (
-    # Names as in batmon-ha, so the entity ids stay the same.
+SWITCHES: tuple[JkBmsSwitchDescription, ...] = tuple(
     JkBmsSwitchDescription(
-        key="charging_mosfet",
-        translation_key="charging_mosfet",
-        register=REG_CHARGING_SWITCH,
-        icon="mdi:battery-charging",
-    ),
-    JkBmsSwitchDescription(
-        key="discharging_mosfet",
-        translation_key="discharging_mosfet",
-        register=REG_DISCHARGING_SWITCH,
-        icon="mdi:battery-arrow-down",
-    ),
-    JkBmsSwitchDescription(
-        key="balancer",
-        translation_key="balancer",
-        register=REG_BALANCER_SWITCH,
-        icon="mdi:seesaw",
+        key=definition.key,
+        translation_key=definition.key,
+        register=definition.register,
+        definition=definition,
+        icon=_SWITCH_ICONS.get(definition.key, _DEFAULT_ICON),
         entity_category=EntityCategory.CONFIG,
-    ),
+    )
+    for definition in SWITCH_SETTINGS
 )
 
 
@@ -69,7 +67,7 @@ async def async_setup_entry(
 
 
 class JkBmsSwitch(JkBmsEntity, SwitchEntity):
-    """A holding register of the BMS."""
+    """A writable boolean setting of the BMS."""
 
     entity_description: JkBmsSwitchDescription
 
@@ -88,24 +86,23 @@ class JkBmsSwitch(JkBmsEntity, SwitchEntity):
     @property
     def is_on(self) -> bool | None:
         """Return the last state reported by the BMS."""
-        if (
-            state := self.coordinator.switch_state(self.entity_description.register)
-        ) is None:
+        value = self.coordinator.setting_value(self.entity_description.definition)
+        if value is None:
             # The settings frame has not arrived yet (interval mode): keep the
             # state Home Assistant learned so the service can be called.
             return super().is_on
-        return state
+        return bool(value)
 
     async def async_turn_on(self, **kwargs: object) -> None:
-        """Enable the register."""
-        await self.coordinator.async_write_switch(
-            self.entity_description.register,
-            enabled=True,
+        """Enable the setting."""
+        await self.coordinator.async_write_setting(
+            self.entity_description.definition,
+            True,
         )
 
     async def async_turn_off(self, **kwargs: object) -> None:
-        """Disable the register."""
-        await self.coordinator.async_write_switch(
-            self.entity_description.register,
-            enabled=False,
+        """Disable the setting."""
+        await self.coordinator.async_write_setting(
+            self.entity_description.definition,
+            False,
         )

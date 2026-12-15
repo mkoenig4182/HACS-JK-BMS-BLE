@@ -14,6 +14,7 @@ from homeassistant.core import HomeAssistant
 
 from .const import CONNECT_TIMEOUT
 from .protocol import (
+    ACK_SUCCESS,
     CHARACTERISTIC_UUID,
     CHARACTERISTIC_UUID_NOTIFY_FALLBACK,
     CMD_CELL_INFO,
@@ -205,21 +206,24 @@ class JkBmsTransport:
         length: int = 0,
         ack_timeout: float = ACK_TIMEOUT,
     ) -> bool:
-        """Write a register and return True if the BMS took it.
+        """Write a register and return True if the BMS acknowledged success.
 
         A settings write must arrive while the BMS is not answering a 0x96
         query, otherwise it is acknowledged but dropped. The settings frame
-        that follows is the real confirmation and is checked by the caller, so
-        a missing short acknowledgement is not repeated here (every write keeps
-        the BMS busy).
+        that follows is the real confirmation and is checked by the caller.
         """
         self._ack_queue = asyncio.Queue()
         await self.async_send(register, value, length)
         try:
             async with asyncio.timeout(ack_timeout):
-                await self._ack_queue.get()
+                status = await self._ack_queue.get()
         except TimeoutError:
             _LOGGER.debug("Register 0x%02X was not acknowledged", register)
+            return False
+        if status != ACK_SUCCESS:
+            _LOGGER.debug(
+                "Register 0x%02X was rejected (status 0x%02X)", register, status
+            )
             return False
         return True
 
@@ -237,7 +241,7 @@ class JkBmsTransport:
             _LOGGER.debug("Error while disconnecting: %s", err)
 
     @property
-    def _ack_queue(self) -> asyncio.Queue[bool]:
+    def _ack_queue(self) -> asyncio.Queue[int]:
         queue = getattr(self, "_ack_waiters", None)
         if queue is None:
             queue = asyncio.Queue()
@@ -245,7 +249,7 @@ class JkBmsTransport:
         return queue
 
     @_ack_queue.setter
-    def _ack_queue(self, queue: asyncio.Queue[bool]) -> None:
+    def _ack_queue(self, queue: asyncio.Queue[int]) -> None:
         self._ack_waiters = queue
 
     def _handle_notification(self, _sender: Any, data: bytearray) -> None:
@@ -253,8 +257,8 @@ class JkBmsTransport:
         # Acknowledgements are 20 byte frames that share the notification with
         # other bytes: read them from the raw chunk, the assembler only knows
         # the 300 byte measurement frames.
-        for _status in find_acknowledgements(data):
-            self._ack_queue.put_nowait(True)
+        for status, _payload in find_acknowledgements(data):
+            self._ack_queue.put_nowait(status)
         for frame in self._assembler.feed(data):
             self._last_frame = frame
             self._frames += 1

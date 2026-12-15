@@ -125,9 +125,6 @@
       "faults": {
         "name": "Active alarms"
       },
-      "nominal_capacity_settings": {
-        "name": "Configured capacity"
-      },
       "device_model": {
         "name": "Model"
       },
@@ -355,6 +352,238 @@
       },
       "energy_discharged": {
         "name": "Energy discharged"
+      },
+      "fault_names": {
+        "name": "Active fault names"
+      },
+      "temperature_3": {
+        "name": "Cell Temperature 3"
+      },
+      "temperature_4": {
+        "name": "Cell Temperature 4"
+      },
+      "temperature_5": {
+        "name": "Cell Temperature 5"
+      },
+      "heating_current": {
+        "name": "Heating current"
+      },
+      "device_time": {
+        "name": "Device time"
+      },
+      "enabled_cells_mask": {
+        "name": "Enabled cells mask"
+      },
+      "temperature_sensor_presence": {
+        "name": "Temperature sensor presence"
+      },
+      "wire_resistance_warning": {
+        "name": "Wire resistance warning"
+      },
+      "user_alarm": {
+        "name": "User alarm"
+      },
+      "user_alarm_2": {
+        "name": "User alarm 2"
+      },
+      "switch_status_mask": {
+        "name": "Switch status mask"
+      },
+      "discharge_current_correction": {
+        "name": "Discharge current correction"
+      },
+      "charge_current_sensor_voltage": {
+        "name": "Charge current sensor voltage"
+      },
+      "discharge_current_sensor_voltage": {
+        "name": "Discharge current sensor voltage"
+      },
+      "battery_voltage_correction": {
+        "name": "Battery voltage correction"
+      },
+      "battery_voltage_raw": {
+        "name": "Battery voltage raw"
+      },
+      "detail_log_count": {
+        "name": "Detail log count"
+      },
+      "charge_status_time": {
+        "name": "Charge status time"
+      },
+      "charge_status": {
+        "name": "Charge status"
+      },
+      "cell_type": {
+        "name": "Cell type"
+      },
+      "frame_counter": {
+        "name": "Frame counter"
+      },
+      "smart_sleep_countdown": {
+        "name": "Smart sleep countdown"
+      },
+      "emergency_time_countdown": {
+        "name": "Emergency time countdown"
+      },
+      "discharge_ocp_recovery_countdown": {
+        "name": "Discharge OCP recovery countdown"
+      },
+      "discharge_scp_recovery_countdown": {
+        "name": "Discharge SCP recovery countdown"
+      },
+      "charge_ocp_recovery_countdown": {
+        "name": "Charge OCP recovery countdown"
+      },
+      "charge_scp_recovery_countdown": {
+        "name": "Charge SCP recovery countdown"
+      },
+      "cell_uvp_recovery_countdown": {
+        "name": "Cell UVP recovery countdown"
+      },
+      "cell_ovp_recovery_countdown": {
+        "name": "Cell OVP recovery countdown"
+      },
+      "device_name": {
+        "name": "Device name"
+      },
+      "device_hardware_version": {
+        "name": "Hardware version"
+      },
+      "device_software_version": {
+        "name": "Software version"
+      },
+      "device_serial_number": {
+        "name": "Serial number"
+      },
+      "device_power_on_count": {
+        "name": "Power on count"
+      },
+      "device_user_data": {
+        "name": "User data"
+      },
+      "device_user_data_2": {
+        "name": "User data 2"
+      },
+      "device_supported_commands": {
+        "name": "Supported commands"
+      },
+      "device_has_clock": {
+        "name": "Has clock"
+      },
+      "device_address": {
+        "name": "Device address"
+      },
+      "settings_controls": {
+        "name": "Control flags"
+      },
+      "data_field_enable_control": {
+        "name": "Data field enable control"
+      },
+      "connection_status": {
+        "name": "Connection status",
+        "state": {
+          "online": "Online",
+          "offline": "Offline"
+        }
+      },
+      "last_error": {
+        "name": "Last error"
+      },
+      "wire_resistance_1": {
+        "name": "Wire Resistance 1"
+      },
+      "wire_resistance_2": {
+        "name": "Wire Resistance 2"
+      },
+      "wire_resistance_3": {
+        "name": "Wire Resistance 3"
+      },
+      "wire_resistance_4": {
+        "name": "Wire Resistance 4"
+      },
+      "wire_resistance_5": {
+        "name": "Wire Resistance 5"
+      },
+      "wire_resistance_6": {
+        "name": "Wire Resistance 6"
+      },
+      "wire_resistance_7": {
+        "name": "Wire Resistance 7"
+      },
+      "wire_resistance_8": {
+        "name": "Wire Resistance 8"
+      },
+      "wire_resistance_9": {
+        "name": "Wire Resistance 9"
+      },
+      "wire_resistance_10": {
+        "name": "Wire Resistance 10"
+      },
+      "wire_resistance_11": {
+        "name": "Wire Resistance 11"
+      },
+      "wire_resistance_12": {
+        "name": "Wire Resistance 12"
+      },
+      "wire_resistance_13": {
+        "name": "Wire Resistance 13"
+      },
+      "wire_resistance_14": {
+        "name": "Wire Resistance 14"
+      },
+      "wire_resistance_15": {
+        "name": "Wire Resistance 15"
+      },
+      "wire_resistance_16": {
+        "name": "Wire Resistance 16"
+      },
+      "wire_resistance_17": {
+        "name": "Wire Resistance 17"
+      },
+      "wire_resistance_18": {
+        "name": "Wire Resistance 18"
+      },
+      "wire_resistance_19": {
+        "name": "Wire Resistance 19"
+      },
+      "wire_resistance_20": {
+        "name": "Wire Resistance 20"
+      },
+      "wire_resistance_21": {
+        "name": "Wire Resistance 21"
+      },
+      "wire_resistance_22": {
+        "name": "Wire Resistance 22"
+      },
+      "wire_resistance_23": {
+        "name": "Wire Resistance 23"
+      },
+      "wire_resistance_24": {
+        "name": "Wire Resistance 24"
+      },
+      "wire_resistance_25": {
+        "name": "Wire Resistance 25"
+      },
+      "wire_resistance_26": {
+        "name": "Wire Resistance 26"
+      },
+      "wire_resistance_27": {
+        "name": "Wire Resistance 27"
+      },
+      "wire_resistance_28": {
+        "name": "Wire Resistance 28"
+      },
+      "wire_resistance_29": {
+        "name": "Wire Resistance 29"
+      },
+      "wire_resistance_30": {
+        "name": "Wire Resistance 30"
+      },
+      "wire_resistance_31": {
+        "name": "Wire Resistance 31"
+      },
+      "wire_resistance_32": {
+        "name": "Wire Resistance 32"
       }
     },
     "binary_sensor": {
@@ -375,6 +604,18 @@
       },
       "fault": {
         "name": "problem"
+      },
+      "precharging": {
+        "name": "precharging"
+      },
+      "heater": {
+        "name": "heater"
+      },
+      "charger_plugged": {
+        "name": "charger plugged"
+      },
+      "pcl_module": {
+        "name": "PCL module"
       }
     },
     "switch": {
@@ -386,6 +627,166 @@
       },
       "balancer": {
         "name": "balance"
+      },
+      "heating_switch": {
+        "name": "Heating switch"
+      },
+      "disable_temperature_sensors": {
+        "name": "Disable temperature sensors"
+      },
+      "gps_heartbeat": {
+        "name": "GPS heartbeat"
+      },
+      "display_always_on": {
+        "name": "Display always on"
+      },
+      "special_charger": {
+        "name": "Special charger"
+      },
+      "smart_sleep": {
+        "name": "Smart sleep"
+      },
+      "disable_pcl_module": {
+        "name": "Disable PCL module"
+      },
+      "timed_stored_data": {
+        "name": "Timed stored data"
+      },
+      "charging_float_mode": {
+        "name": "Charging float mode"
+      },
+      "dry_contact_alarm_intermittent": {
+        "name": "Dry contact alarm intermittent"
+      },
+      "discharge_ocp_ii": {
+        "name": "Discharge OCP II"
+      },
+      "discharge_ocp_iii": {
+        "name": "Discharge OCP III"
+      },
+      "gps_locked_charging": {
+        "name": "GPS locked charging"
+      },
+      "gps_locked_discharging": {
+        "name": "GPS locked discharging"
+      }
+    },
+    "number": {
+      "smart_sleep_voltage": {
+        "name": "Smart sleep voltage"
+      },
+      "cell_undervoltage_protection": {
+        "name": "Cell undervoltage protection"
+      },
+      "cell_undervoltage_recovery": {
+        "name": "Cell undervoltage recovery"
+      },
+      "cell_overvoltage_protection": {
+        "name": "Cell overvoltage protection"
+      },
+      "cell_overvoltage_recovery": {
+        "name": "Cell overvoltage recovery"
+      },
+      "balance_trigger_voltage": {
+        "name": "Balance trigger voltage"
+      },
+      "cell_soc100_voltage": {
+        "name": "SOC 100% voltage"
+      },
+      "cell_soc0_voltage": {
+        "name": "SOC 0% voltage"
+      },
+      "cell_request_charge_voltage": {
+        "name": "Request charge voltage"
+      },
+      "cell_request_float_voltage": {
+        "name": "Request float voltage"
+      },
+      "power_off_voltage": {
+        "name": "Power off voltage"
+      },
+      "max_charge_current": {
+        "name": "Max charge current"
+      },
+      "charge_ocp_delay": {
+        "name": "Charge OCP delay"
+      },
+      "charge_ocp_recovery_time": {
+        "name": "Charge OCP recovery time"
+      },
+      "max_discharge_current": {
+        "name": "Max discharge current"
+      },
+      "discharge_ocp_delay": {
+        "name": "Discharge OCP delay"
+      },
+      "discharge_ocp_recovery_time": {
+        "name": "Discharge OCP recovery time"
+      },
+      "short_circuit_protection_recovery_time": {
+        "name": "SCP recovery time"
+      },
+      "max_balance_current": {
+        "name": "Max balance current"
+      },
+      "charge_overtemperature_protection": {
+        "name": "Charge OTP"
+      },
+      "charge_overtemperature_recovery": {
+        "name": "Charge OTP recovery"
+      },
+      "discharge_overtemperature_protection": {
+        "name": "Discharge OTP"
+      },
+      "discharge_overtemperature_recovery": {
+        "name": "Discharge OTP recovery"
+      },
+      "charge_undertemperature_protection": {
+        "name": "Charge UTP"
+      },
+      "charge_undertemperature_recovery": {
+        "name": "Charge UTP recovery"
+      },
+      "mosfet_overtemperature_protection": {
+        "name": "MOSFET OTP"
+      },
+      "mosfet_overtemperature_recovery": {
+        "name": "MOSFET OTP recovery"
+      },
+      "cell_count": {
+        "name": "Cell count"
+      },
+      "nominal_capacity_settings": {
+        "name": "Nominal capacity"
+      },
+      "scp_delay": {
+        "name": "SCP delay"
+      },
+      "balancing_start_voltage": {
+        "name": "Balancing start voltage"
+      },
+      "discharge_precharge_time": {
+        "name": "Discharge precharge time"
+      },
+      "heating_start_temperature": {
+        "name": "Heating start temperature"
+      },
+      "heating_stop_temperature": {
+        "name": "Heating stop temperature"
+      },
+      "smart_sleep_delay": {
+        "name": "Smart sleep delay"
+      },
+      "discharge_undertemperature_protection": {
+        "name": "Discharge UTP"
+      },
+      "discharge_undertemperature_recovery": {
+        "name": "Discharge UTP recovery"
+      }
+    },
+    "select": {
+      "multiplexed_port_mode": {
+        "name": "Multiplexed port mode"
       }
     }
   }

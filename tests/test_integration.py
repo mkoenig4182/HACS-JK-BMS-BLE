@@ -129,6 +129,8 @@ def _device_info_frame(cell_data: bytes) -> bytes:
         frame[offset:end] = text.encode().ljust(end - offset, b"\x00")
     # The settings password of the BMS (frame offsets 118..134).
     frame[118:134] = TEST_PASSWORD.encode().ljust(16, b"\x00")
+    # No supported commands bitmask: the BMS treats writes as allowed.
+    frame[150:182] = bytes(32)
     frame[298] = 0
     frame[299] = protocol.checksum(frame[:299])
     return bytes(frame)

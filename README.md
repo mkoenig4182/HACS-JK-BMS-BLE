@@ -72,20 +72,42 @@ baut nach 90 s ohne Daten die Verbindung neu auf.
 
 ## Entitäten
 
-**Sensoren:** Gesamtspannung, Strom, Leistung, Lade-/Entladeleistung, Ladezustand
-(SOC), Gesundheitszustand (SOH), Rest- und Nennkapazität, Zyklen, geladene
-Energie, Laufzeit, Zellspannungen (so viele wie das BMS meldet), Δ-Spannung,
-höchste/niedrigste Zelle, MOSFET- und Zelltemperaturen, Balancer-Strom,
-Balancer-Status, aktive Alarme, Zellwiderstände (standardmäßig deaktiviert).
+Die Integration bildet die Werte des JK02_32S-Frames vollständig ab:
 
-**Binärsensoren:** Laden, Entladen, Balancing, Lade-MOSFET, Entlade-MOSFET, Alarm.
+**Sensoren (Messwerte):** Gesamtspannung, Strom, Leistung, Lade-/Entladeleistung,
+Ladezustand (SOC), Gesundheitszustand (SOH), Rest- und Nennkapazität, Zyklen,
+geladene und entladene Energie, Laufzeit, Zellspannungen, Δ-Spannung, höchste/
+niedrigste Zelle, Zell-/MOSFET-/weitere Temperaturen, Balancer- und Heizstrom.
 
-**Schalter:** Lade-MOSFET, Entlade-MOSFET, Balancer. Jede Änderung muss vom BMS
-bestätigt werden (ACK + Settings-Frame) – sonst meldet Home Assistant einen
-Fehler statt einen falschen Zustand anzuzeigen.
+**Diagnose (`diagnostic`):** aktive Alarme und Fehlernamen, Geräteinfo (Modell,
+Hardware, Software, Seriennummer, Einschaltzähler, Benutzerdaten, unterstützte
+Befehle, Uhr), Zellmasken, Schalterstatus, Roh-/Korrekturwerte, Countdowns,
+Kabelwiderstände 1–32, `connection_status` (`online`/`offline` mit
+`last_error`, `last_data_at`, `offline_after`) und `last_error`.
 
-> Schalter greifen **real** in das BMS ein. Abschalten des Lade-MOSFET trennt
-> die Ladung, Abschalten des Entlade-MOSFET den Lastausgang.
+**Binärsensoren:** Laden, Entladen, Balancing, Lade-/Entlade-MOSFET, Alarm,
+Vorladen, Heizung, Ladegerät angeschlossen, PCL-Modul.
+
+**Einstellungen (`config`, schreibbar):**
+- **Schalter:** Lade-/Entlade-MOSFET, Balancer, Heizung, Temperatursensoren
+  deaktivieren, GPS-Heartbeat, Display immer an, Spezialladegerät, Smart Sleep,
+  PCL-Modul deaktivieren, zeitgesteuerte Speicherung, Float-Modus, weitere
+  OCP-/GPS-Optionen.
+- **Zahlen:** Zell-UVP/OVP inkl. Erholung, Balancing-/SOC-Spannungen, max.
+  Lade-/Entladestrom, OCP/SCP-Verzögerungen und -Erholzeiten, Temperaturschutz,
+  Zellenzahl, Nennkapazität, Balancing-Startspannung, Heizungsstart/-stopp,
+  Smart-Sleep-Verzögerung u. a.
+- **Auswahl:** Multiplexer-Anschlussmodus.
+
+Jede Änderung wird vor dem Senden geprüft (Bereich, Befehls-Bitmaske) und muss
+vom BMS per ACK-Status `0x01` und neuem Settings-Frame mit passendem Wert
+bestätigt werden; sonst meldet Home Assistant einen Fehler statt einen falschen
+Zustand anzuzeigen.
+
+> Einstellungen greifen **real** in das BMS ein – inklusive Schutzgrenzen und
+> Lade-/Entlade-MOSFETs. Kalibrierung, Werksreset, Daten löschen, Notfallbefehl,
+> Passwort ändern und Zellchemie-Presets sind bewusst nicht als Entität
+> vorhanden.
 
 ## Fehlersuche
 

@@ -55,7 +55,15 @@ async def async_get_config_entry_diagnostics(
         "frames": transport.frames,
         "checksum_errors": transport.checksum_errors,
         "device_info": info,
-        "settings": (asdict(coordinator.settings) if coordinator.settings else None),
+        "settings": (
+            {
+                key: value
+                for key, value in asdict(coordinator.settings).items()
+                if key != "raw"
+            }
+            if coordinator.settings
+            else None
+        ),
         "cell_data": (
             {key: value for key, value in asdict(data).items() if key != "raw"}
             if data

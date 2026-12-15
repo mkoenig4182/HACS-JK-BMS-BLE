@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from collections.abc import Callable
 from datetime import timedelta
@@ -51,21 +52,21 @@ from .const import (
 from .protocol import (
     CMD_CELL_INFO,
     CMD_DEVICE_INFO,
-    REG_BALANCER_SWITCH,
-    REG_CHARGING_SWITCH,
-    REG_DISCHARGING_SWITCH,
+    SETTINGS_BY_REGISTER,
     CellData,
     DeviceInfo,
+    SettingDefinition,
     Settings,
+    SettingValue,
+    encode_setting_value,
     normalize_password,
+    setting_matches,
 )
 from .transport import JkBmsTransport
 
 _LOGGER = logging.getLogger(__name__)
 
 type JkBmsConfigEntry = ConfigEntry[JkBmsCoordinator]
-
-_WRITE_REGISTERS = (REG_CHARGING_SWITCH, REG_DISCHARGING_SWITCH, REG_BALANCER_SWITCH)
 
 
 class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
@@ -130,6 +131,8 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         self._stop = asyncio.Event()
         self._switch_listeners: list[Callable[[], None]] = []
         self._info_listeners: list[Callable[[], None]] = []
+        self._settings_generation = 0
+        self._write_lock = asyncio.Lock()
         self._last_frame_at = 0.0
         self._last_query_at: float | None = None
         self._connect_failures = 0
@@ -193,6 +196,11 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
     def transport(self) -> JkBmsTransport:
         """Return the BLE transport (used by diagnostics)."""
         return self._transport
+
+    @property
+    def settings_generation(self) -> int:
+        """Return how many settings frames were decoded so far."""
+        return self._settings_generation
 
     @property
     def password(self) -> str | None:
@@ -351,6 +359,7 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
     def _handle_settings(self, settings: Settings) -> None:
         self._note_frame()
         self.settings = settings
+        self._settings_generation += 1
         for listener in list(self._switch_listeners):
             listener()
 
@@ -525,51 +534,136 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
 
     # -------------------------------------------------------------- writes ---
     @callback
+    def write_supported(self, register: int) -> bool:
+        """Return False only when the BMS explicitly reports no support."""
+        info = self.device_info
+        if info is None:
+            return True
+        return info.supports_command(register)
+
+    @callback
+    def setting_value(self, definition: SettingDefinition) -> SettingValue | None:
+        """Return the value of a setting from the last settings frame."""
+        settings = self.settings
+        if settings is None:
+            return None
+        current = getattr(settings, definition.field, None)
+        if current is None:
+            return None
+        if definition.kind == "switch":
+            return bool(current)
+        if definition.kind == "select":
+            if isinstance(current, int) and 0 <= current < len(definition.options):
+                return definition.options[current]
+            return None
+        return float(current)
+
+    @callback
     def switch_state(self, register: int) -> bool | None:
         """Return the last known state of a switch register."""
-        if self.settings is None:
+        definition = SETTINGS_BY_REGISTER.get(register)
+        if definition is None or definition.kind != "switch":
             return None
-        if register == REG_CHARGING_SWITCH:
-            return self.settings.charging_switch
-        if register == REG_DISCHARGING_SWITCH:
-            return self.settings.discharging_switch
-        if register == REG_BALANCER_SWITCH:
-            return self.settings.balancer_switch
-        return None
+        value = self.setting_value(definition)
+        return value if isinstance(value, bool) else None
+
+    def _validate_select(
+        self, definition: SettingDefinition, value: SettingValue
+    ) -> tuple[int, SettingValue]:
+        """Validate a select value and return its option index."""
+        options = ", ".join(definition.options)
+        if isinstance(value, str):
+            if value not in definition.options:
+                raise HomeAssistantError(f"{definition.key} expects one of {options}")
+            return definition.options.index(value), value
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise HomeAssistantError(f"{definition.key} expects one of {options}")
+        index = int(value)
+        if not 0 <= index < len(definition.options):
+            raise HomeAssistantError(f"{definition.key} expects one of {options}")
+        return index, definition.options[index]
+
+    def _validate_setting(
+        self, definition: SettingDefinition, value: SettingValue
+    ) -> tuple[int, SettingValue]:
+        """Check a value against the metadata and return raw value and target."""
+        if definition.kind == "switch":
+            if not isinstance(value, bool):
+                raise HomeAssistantError(f"{definition.key} expects on or off")
+            return (1 if value else 0), value
+        if definition.kind == "select":
+            return self._validate_select(definition, value)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise HomeAssistantError(f"{definition.key} expects a number")
+        number = float(value)
+        if not math.isfinite(number):
+            raise HomeAssistantError(f"{definition.key} expects a finite number")
+        if definition.minimum is not None and number < definition.minimum:
+            raise HomeAssistantError(
+                f"{definition.key} must be at least {definition.minimum}"
+            )
+        if definition.maximum is not None and number > definition.maximum:
+            raise HomeAssistantError(
+                f"{definition.key} must be at most {definition.maximum}"
+            )
+        raw = encode_setting_value(definition, number)
+        return raw, number
+
+    async def async_write_setting(
+        self, definition: SettingDefinition, value: SettingValue
+    ) -> None:
+        """Write one setting and wait for the settings frame to confirm it.
+
+        Every write needs an acknowledged command and a matching value in a
+        settings frame received after the write. The previous state is never
+        trusted and an unconfirmed write is repeated once at most.
+        """
+        if SETTINGS_BY_REGISTER.get(definition.register) != definition:
+            raise HomeAssistantError(f"Unknown register 0x{definition.register:02X}")
+        raw, target = self._validate_setting(definition, value)
+        if not self.write_supported(definition.register):
+            raise HomeAssistantError(
+                f"The BMS does not support {definition.key} "
+                f"(register 0x{definition.register:02X})"
+            )
+        async with self._write_lock:
+            if not self._transport.connected:
+                raise HomeAssistantError(
+                    f"{self.device_name or self.address}: not connected"
+                )
+            await self._check_password()
+            for attempt in range(WRITE_ATTEMPTS):
+                generation = self._settings_generation
+                acknowledged = await self._async_hold_write(definition.register, raw)
+                if not acknowledged:
+                    _LOGGER.debug(
+                        "%s: register 0x%02X was not acknowledged",
+                        self.address,
+                        definition.register,
+                    )
+                    continue
+                if await self._async_await_setting(definition, target, generation):
+                    return
+                if attempt + 1 < WRITE_ATTEMPTS:
+                    _LOGGER.debug(
+                        "%s: register 0x%02X was not confirmed, writing again",
+                        self.address,
+                        definition.register,
+                    )
+            raise HomeAssistantError(
+                f"The BMS did not confirm the change (register "
+                f"0x{definition.register:02X})"
+            )
 
     async def async_write_switch(self, register: int, *, enabled: bool) -> None:
-        """Write a switch register and wait until the BMS reports it back.
-
-        The current state is never trusted: the switch may hold a state from
-        an old settings frame (HA learns the last state the user toggled) and
-        giving up on that would skip a write the BMS needs. The write is
-        confirmed by the settings frame the BMS sends back; a settings frame
-        that stays at the old state is answered with a fresh read request once
-        before the write is reported as failed.
-        """
-        if register not in _WRITE_REGISTERS:
+        """Write a switch register and wait until the BMS reports it back."""
+        definition = SETTINGS_BY_REGISTER.get(register)
+        if definition is None or definition.kind != "switch":
             raise HomeAssistantError(f"Unknown register 0x{register:02X}")
-        if not self._transport.connected:
-            raise HomeAssistantError(
-                f"{self.device_name or self.address}: not connected"
-            )
-        await self._check_password()
-        for attempt in range(WRITE_ATTEMPTS):
-            await self._async_hold_write(register, enabled=enabled)
-            if await self._async_await_switch(register, enabled=enabled):
-                return
-            if attempt + 1 < WRITE_ATTEMPTS:
-                _LOGGER.debug(
-                    "%s: register 0x%02X was not confirmed, writing again",
-                    self.address,
-                    register,
-                )
-        raise HomeAssistantError(
-            f"The BMS did not confirm the change (register 0x{register:02X})"
-        )
+        await self.async_write_setting(definition, enabled)
 
-    async def _async_hold_write(self, register: int, *, enabled: bool) -> None:
-        """Send one switch command the way the BMS accepts it."""
+    async def _async_hold_write(self, register: int, raw: int) -> bool:
+        """Send one register command and ask for the fresh settings frame."""
         # A write that arrives while the BMS still answers a query is
         # acknowledged but dropped: keep the pause since the last query.
         last = self._last_query_at
@@ -577,20 +671,31 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             wait = WRITE_SETTLE - (self.hass.loop.time() - last)
             if wait > 0:
                 await asyncio.sleep(wait)
-        await self._transport.async_send(register, 1 if enabled else 0, 4)
+        acknowledged = await self._transport.async_send_with_ack(register, raw, 4)
         # Give the BMS time to apply the value before the read request.
         await asyncio.sleep(WRITE_READBACK_DELAY)
         # Ask for the settings frame (0x96 answers with both frames); the BMS
         # reports the new state in the frame it sends back.
         await self._async_send(CMD_CELL_INFO)
+        return bool(acknowledged)
 
-    async def _async_await_switch(self, register: int, *, enabled: bool) -> bool:
-        """Return True once the BMS reports the requested state."""
+    async def _async_await_setting(
+        self,
+        definition: SettingDefinition,
+        target: SettingValue,
+        generation: int,
+    ) -> bool:
+        """Return True once a newer settings frame reports the target value."""
         deadline = self.hass.loop.time() + WRITE_CONFIRM_TIMEOUT
         while self.hass.loop.time() < deadline:
             if not self._transport.connected:
                 raise HomeAssistantError("Connection lost while writing")
-            if self.switch_state(register) is enabled:
+            settings = self.settings
+            if (
+                settings is not None
+                and self._settings_generation > generation
+                and setting_matches(definition, settings, target)
+            ):
                 return True
             await asyncio.sleep(0.2)
         return False

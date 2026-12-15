@@ -13,6 +13,7 @@ import statistics
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -54,6 +55,18 @@ def _median(values: tuple[float, ...]) -> float | None:
     return round(statistics.median(values), 3) if values else None
 
 
+def _active_fault_names(data: CellData) -> str | None:
+    """Return the active alarm names as a readable string."""
+    return ", ".join(data.faults) or None
+
+
+def _device_time(data: CellData) -> datetime | None:
+    """Return the clock of the BMS as an aware datetime."""
+    if not data.device_time:
+        return None
+    return datetime.fromtimestamp(data.device_time, UTC)
+
+
 ENERGY_SENSORS: tuple[SensorEntityDescription, ...] = (
     SensorEntityDescription(
         key="energy_charged",
@@ -80,7 +93,7 @@ ENERGY_SENSORS: tuple[SensorEntityDescription, ...] = (
 class JkBmsSensorDescription(SensorEntityDescription):
     """Describe a JK BMS sensor."""
 
-    value_fn: Callable[[CellData], float | int | str | None]
+    value_fn: Callable[[CellData], float | int | str | datetime | None]
     dynamic: bool = False
 
 
@@ -288,7 +301,6 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfPower.WATT,
         suggested_display_precision=1,
-        entity_registry_enabled_default=False,
         value_fn=lambda data: max(0, data.power),
     ),
     JkBmsSensorDescription(
@@ -298,7 +310,6 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         native_unit_of_measurement=UnitOfPower.WATT,
         suggested_display_precision=1,
-        entity_registry_enabled_default=False,
         value_fn=lambda data: abs(data.power) if data.power < 0 else 0,
     ),
     JkBmsSensorDescription(
@@ -315,6 +326,257 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: len(data.errors) or None,
         dynamic=True,
+    ),
+    JkBmsSensorDescription(
+        key="fault_names",
+        translation_key="fault_names",
+        icon="mdi:alert-circle-outline",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_active_fault_names,
+        dynamic=True,
+    ),
+    JkBmsSensorDescription(
+        key="temperature_3",
+        translation_key="temperature_3",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        value_fn=lambda data: data.temperature_3,
+    ),
+    JkBmsSensorDescription(
+        key="temperature_4",
+        translation_key="temperature_4",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        value_fn=lambda data: data.temperature_4,
+    ),
+    JkBmsSensorDescription(
+        key="temperature_5",
+        translation_key="temperature_5",
+        device_class=SensorDeviceClass.TEMPERATURE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfTemperature.CELSIUS,
+        suggested_display_precision=1,
+        value_fn=lambda data: data.temperature_5,
+    ),
+    JkBmsSensorDescription(
+        key="heating_current",
+        translation_key="heating_current",
+        device_class=SensorDeviceClass.CURRENT,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+        suggested_display_precision=3,
+        icon="mdi:radiator",
+        value_fn=lambda data: data.heating_current,
+    ),
+    JkBmsSensorDescription(
+        key="device_time",
+        translation_key="device_time",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        icon="mdi:clock-outline",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_device_time,
+    ),
+    JkBmsSensorDescription(
+        key="enabled_cells_mask",
+        translation_key="enabled_cells_mask",
+        icon="mdi:grid",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.enabled_cells_mask,
+    ),
+    JkBmsSensorDescription(
+        key="temperature_sensor_presence",
+        translation_key="temperature_sensor_presence",
+        icon="mdi:thermometer-lines",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.temperature_sensor_presence,
+    ),
+    JkBmsSensorDescription(
+        key="wire_resistance_warning",
+        translation_key="wire_resistance_warning",
+        icon="mdi:resistor",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.wire_resistance_warning,
+    ),
+    JkBmsSensorDescription(
+        key="user_alarm",
+        translation_key="user_alarm",
+        icon="mdi:alert",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.user_alarm,
+    ),
+    JkBmsSensorDescription(
+        key="user_alarm_2",
+        translation_key="user_alarm_2",
+        icon="mdi:alert",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.user_alarm_2,
+    ),
+    JkBmsSensorDescription(
+        key="switch_status_mask",
+        translation_key="switch_status_mask",
+        icon="mdi:toggle-switch",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.switch_status_mask,
+    ),
+    JkBmsSensorDescription(
+        key="discharge_current_correction",
+        translation_key="discharge_current_correction",
+        icon="mdi:tune",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.discharge_current_correction,
+    ),
+    JkBmsSensorDescription(
+        key="charge_current_sensor_voltage",
+        translation_key="charge_current_sensor_voltage",
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        suggested_display_precision=3,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.charge_current_sensor_voltage,
+    ),
+    JkBmsSensorDescription(
+        key="discharge_current_sensor_voltage",
+        translation_key="discharge_current_sensor_voltage",
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        suggested_display_precision=3,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.discharge_current_sensor_voltage,
+    ),
+    JkBmsSensorDescription(
+        key="battery_voltage_correction",
+        translation_key="battery_voltage_correction",
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        suggested_display_precision=3,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.battery_voltage_correction,
+    ),
+    JkBmsSensorDescription(
+        key="battery_voltage_raw",
+        translation_key="battery_voltage_raw",
+        device_class=SensorDeviceClass.VOLTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfElectricPotential.VOLT,
+        suggested_display_precision=2,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.battery_voltage_raw,
+    ),
+    JkBmsSensorDescription(
+        key="detail_log_count",
+        translation_key="detail_log_count",
+        icon="mdi:book-open-variant",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.detail_log_count,
+    ),
+    JkBmsSensorDescription(
+        key="charge_status_time",
+        translation_key="charge_status_time",
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="s",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.charge_status_time,
+    ),
+    JkBmsSensorDescription(
+        key="charge_status",
+        translation_key="charge_status",
+        icon="mdi:battery-charging",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.charge_status,
+    ),
+    JkBmsSensorDescription(
+        key="cell_type",
+        translation_key="cell_type",
+        icon="mdi:battery",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.cell_type,
+    ),
+    JkBmsSensorDescription(
+        key="frame_counter",
+        translation_key="frame_counter",
+        icon="mdi:counter",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.frame_counter,
+    ),
+    JkBmsSensorDescription(
+        key="smart_sleep_countdown",
+        translation_key="smart_sleep_countdown",
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="s",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.smart_sleep_countdown,
+    ),
+    JkBmsSensorDescription(
+        key="emergency_time_countdown",
+        translation_key="emergency_time_countdown",
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="s",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.emergency_time_countdown,
+    ),
+    JkBmsSensorDescription(
+        key="discharge_ocp_recovery_countdown",
+        translation_key="discharge_ocp_recovery_countdown",
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="s",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.discharge_ocp_recovery_countdown,
+    ),
+    JkBmsSensorDescription(
+        key="discharge_scp_recovery_countdown",
+        translation_key="discharge_scp_recovery_countdown",
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="s",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.discharge_scp_recovery_countdown,
+    ),
+    JkBmsSensorDescription(
+        key="charge_ocp_recovery_countdown",
+        translation_key="charge_ocp_recovery_countdown",
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="s",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.charge_ocp_recovery_countdown,
+    ),
+    JkBmsSensorDescription(
+        key="charge_scp_recovery_countdown",
+        translation_key="charge_scp_recovery_countdown",
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="s",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.charge_scp_recovery_countdown,
+    ),
+    JkBmsSensorDescription(
+        key="cell_uvp_recovery_countdown",
+        translation_key="cell_uvp_recovery_countdown",
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="s",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.cell_uvp_recovery_countdown,
+    ),
+    JkBmsSensorDescription(
+        key="cell_ovp_recovery_countdown",
+        translation_key="cell_ovp_recovery_countdown",
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="s",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda data: data.cell_ovp_recovery_countdown,
     ),
 )
 
@@ -341,7 +603,6 @@ def _cell_resistance(index: int) -> JkBmsSensorDescription:
         native_unit_of_measurement="Ω",
         suggested_display_precision=4,
         entity_category=EntityCategory.DIAGNOSTIC,
-        entity_registry_enabled_default=False,
         icon="mdi:resistor",
         value_fn=lambda data, i=index: (
             data.cell_resistances[i] if i < len(data.cell_resistances) else None
@@ -399,17 +660,25 @@ class JkBmsSettingsSensorDescription(SensorEntityDescription):
     value_fn: Callable[[Settings | None, DeviceInfo | None], float | str | None]
 
 
-SETTINGS_SENSORS: tuple[JkBmsSettingsSensorDescription, ...] = (
-    JkBmsSettingsSensorDescription(
-        key="nominal_capacity_settings",
-        translation_key="nominal_capacity_settings",
+def _wire_resistance(index: int) -> JkBmsSettingsSensorDescription:
+    """Return the diagnostic sensor of one configured wire resistance."""
+    return JkBmsSettingsSensorDescription(
+        key=f"wire_resistance_{index + 1}",
+        translation_key=f"wire_resistance_{index + 1}",
         state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement="Ah",
-        icon="mdi:battery-sync",
-        suggested_display_precision=1,
+        native_unit_of_measurement="mΩ",
+        suggested_display_precision=3,
+        icon="mdi:resistor",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda settings, info: settings.nominal_capacity if settings else None,
-    ),
+        value_fn=lambda settings, info, i=index: (
+            settings.wire_resistances[i]
+            if settings and i < len(settings.wire_resistances)
+            else None
+        ),
+    )
+
+
+SETTINGS_SENSORS: tuple[JkBmsSettingsSensorDescription, ...] = (
     JkBmsSettingsSensorDescription(
         key="device_model",
         translation_key="device_model",
@@ -424,6 +693,115 @@ SETTINGS_SENSORS: tuple[JkBmsSettingsSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda settings, info: info.manufacturing_date if info else None,
     ),
+    JkBmsSettingsSensorDescription(
+        key="device_name",
+        translation_key="device_name",
+        icon="mdi:rename-box",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda settings, info: info.name if info else None,
+    ),
+    JkBmsSettingsSensorDescription(
+        key="device_hardware_version",
+        translation_key="device_hardware_version",
+        icon="mdi:chip",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda settings, info: info.hardware_version if info else None,
+    ),
+    JkBmsSettingsSensorDescription(
+        key="device_software_version",
+        translation_key="device_software_version",
+        icon="mdi:chip",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda settings, info: info.software_version if info else None,
+    ),
+    JkBmsSettingsSensorDescription(
+        key="device_serial_number",
+        translation_key="device_serial_number",
+        icon="mdi:identifier",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda settings, info: info.serial_number if info else None,
+    ),
+    JkBmsSettingsSensorDescription(
+        key="device_power_on_count",
+        translation_key="device_power_on_count",
+        icon="mdi:power-cycle",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda settings, info: info.power_on_count if info else None,
+    ),
+    JkBmsSettingsSensorDescription(
+        key="device_user_data",
+        translation_key="device_user_data",
+        icon="mdi:form-text",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda settings, info: info.user_data if info else None,
+    ),
+    JkBmsSettingsSensorDescription(
+        key="device_user_data_2",
+        translation_key="device_user_data_2",
+        icon="mdi:form-text",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda settings, info: info.user_data_2 if info else None,
+    ),
+    JkBmsSettingsSensorDescription(
+        key="device_supported_commands",
+        translation_key="device_supported_commands",
+        icon="mdi:format-list-checks",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda settings, info: (
+            info.supported_commands_hex
+            if info and info.supported_commands_reported
+            else None
+        ),
+    ),
+    JkBmsSettingsSensorDescription(
+        key="device_has_clock",
+        translation_key="device_has_clock",
+        icon="mdi:clock-check",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda settings, info: (
+            ("yes" if info.has_clock else "no") if info else None
+        ),
+    ),
+    JkBmsSettingsSensorDescription(
+        key="device_address",
+        translation_key="device_address",
+        icon="mdi:identifier",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda settings, info: settings.device_address if settings else None,
+    ),
+    JkBmsSettingsSensorDescription(
+        key="settings_controls",
+        translation_key="settings_controls",
+        icon="mdi:tune",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda settings, info: settings.controls if settings else None,
+    ),
+    JkBmsSettingsSensorDescription(
+        key="data_field_enable_control",
+        translation_key="data_field_enable_control",
+        icon="mdi:tune-variant",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda settings, info: (
+            settings.data_field_enable_control if settings else None
+        ),
+    ),
+    *(_wire_resistance(index) for index in range(32)),
+)
+
+CONNECTION_STATUS_DESCRIPTION = SensorEntityDescription(
+    key="connection_status",
+    translation_key="connection_status",
+    device_class=SensorDeviceClass.ENUM,
+    options=["online", "offline"],
+    icon="mdi:bluetooth-connect",
+    entity_category=EntityCategory.DIAGNOSTIC,
+)
+
+LAST_ERROR_DESCRIPTION = SensorEntityDescription(
+    key="last_error",
+    translation_key="last_error",
+    icon="mdi:alert-circle-outline",
+    entity_category=EntityCategory.DIAGNOSTIC,
 )
 
 
@@ -461,6 +839,10 @@ async def async_setup_entry(
         JkBmsSettingsSensor(coordinator, entry, description)
         for description in SETTINGS_SENSORS
     )
+    entities.append(
+        JkBmsConnectionStatusSensor(coordinator, entry, CONNECTION_STATUS_DESCRIPTION)
+    )
+    entities.append(JkBmsLastErrorSensor(coordinator, entry, LAST_ERROR_DESCRIPTION))
     async_add_entities(entities)
 
     # The cell count is only known once the settings frame arrived.
@@ -578,3 +960,67 @@ class JkBmsSettingsSensor(JkBmsEntity, SensorEntity):
             self.coordinator.settings,
             self.coordinator.device_info,
         )
+
+
+class JkBmsConnectionStatusSensor(JkBmsEntity, SensorEntity):
+    """Always available link state with diagnostic attributes."""
+
+    entity_description: SensorEntityDescription
+
+    def __init__(
+        self,
+        coordinator: JkBmsCoordinator,
+        entry: JkBmsConfigEntry,
+        description: SensorEntityDescription,
+    ) -> None:
+        """Initialize the connection status sensor."""
+        super().__init__(coordinator, entry, description.key, description)
+
+    @property
+    def available(self) -> bool:
+        """Return True even while the BMS is offline."""
+        return True
+
+    @property
+    def native_value(self) -> str:
+        """Return online or offline."""
+        return "online" if self.coordinator.available else "offline"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        """Return the reason, the last data time and the grace period."""
+        last_data_at = self.coordinator.last_data_at
+        return {
+            "last_error": self.coordinator.last_error,
+            "last_data_at": (
+                datetime.fromtimestamp(last_data_at, UTC).isoformat()
+                if last_data_at is not None
+                else None
+            ),
+            "offline_after": self.coordinator.offline_after,
+        }
+
+
+class JkBmsLastErrorSensor(JkBmsEntity, SensorEntity):
+    """Always available text sensor with the last connection error."""
+
+    entity_description: SensorEntityDescription
+
+    def __init__(
+        self,
+        coordinator: JkBmsCoordinator,
+        entry: JkBmsConfigEntry,
+        description: SensorEntityDescription,
+    ) -> None:
+        """Initialize the last error sensor."""
+        super().__init__(coordinator, entry, description.key, description)
+
+    @property
+    def available(self) -> bool:
+        """Return True even while the BMS is offline."""
+        return True
+
+    @property
+    def native_value(self) -> str | None:
+        """Return the last error or None while the link is healthy."""
+        return self.coordinator.last_error

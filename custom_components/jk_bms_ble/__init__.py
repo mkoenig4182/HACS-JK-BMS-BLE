@@ -23,10 +23,12 @@ from .naming import async_rename_entities
 _LOGGER = logging.getLogger(__name__)
 
 # Version of the config entry layout (and of the entity cleanup).
-MIGRATION_VERSION = 3
+MIGRATION_VERSION = 4
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
+    Platform.NUMBER,
+    Platform.SELECT,
     Platform.SENSOR,
     Platform.SWITCH,
 ]
@@ -159,8 +161,30 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # that when the user set it up once. They are renamed to the current
         # name now (or removed when they are empty duplicates).
         async_rename_entities(hass, entry.entry_id, entry.title)
+        hass.config_entries.async_update_entry(entry, version=3)
+    if entry.version == 3:
+        _async_migrate_v3_entities(hass, entry)
         hass.config_entries.async_update_entry(entry, version=MIGRATION_VERSION)
     return True
+
+
+def _async_migrate_v3_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Drop the read-only capacity sensor and enable old default-off sensors."""
+    address = format_mac(entry.data[CONF_ADDRESS])
+    legacy_unique_id = f"{address}-nominal_capacity_settings"
+    registry = er.async_get(hass)
+    newly_enabled = ("charging_power", "discharging_power")
+    for item in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if item.unique_id == legacy_unique_id and item.entity_id.startswith("sensor."):
+            registry.async_remove(item.entity_id)
+            continue
+        suffix = item.unique_id.removeprefix(f"{address}-")
+        # These were disabled by the integration in 0.6.x; enable them
+        # unless the user disabled them explicitly.
+        if item.disabled_by is er.RegistryEntryDisabler.INTEGRATION and (
+            suffix in newly_enabled or suffix.startswith("cell_resistance_")
+        ):
+            registry.async_update_entity(item.entity_id, disabled_by=None)
 
 
 async def _async_update_listener(
