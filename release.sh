@@ -84,6 +84,24 @@ path.write_text(json.dumps(data, indent=2) + "\n")
 PY
 }
 
+# The first released heading of the changelog follows the released version.
+update_changelog_heading() {
+  local version="$1"
+  "$(test_python)" - "$CHANGELOG" "$version" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+version = sys.argv[2]
+text = path.read_text()
+match = re.search(r"^## \d+\.\d+\.\d+(-beta\.\d+)?$", text, re.MULTILINE)
+if match is not None and match.group(0) != f"## {version}":
+    text = text[: match.start()] + f"## {version}" + text[match.end() :]
+    path.write_text(text)
+PY
+}
+
 rollback_copy() {
   local version="$1"
   local target="versions/$version"
@@ -173,6 +191,7 @@ release_beta() {
 
   log "Beta-Release $version vorbereiten"
   set_version "$version"
+  update_changelog_heading "$version"
   rollback_copy "$version"
   run_checks
 
@@ -213,6 +232,7 @@ release_stable() {
   git merge --ff-only "origin/$BETA_BRANCH" ||
     die "beta lässt sich nicht fast-forward mergen"
   set_version "$stable_version"
+  update_changelog_heading "$stable_version"
   rollback_copy "$stable_version"
   run_checks
 
