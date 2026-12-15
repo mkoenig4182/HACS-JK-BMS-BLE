@@ -1,0 +1,1125 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "JK BMS (BLE)",
+        "description": "BMS und Bluetooth-Adapter (oder Proxy) für die Verbindung wählen. Wenn die JK-App ein Passwort verlangt, das Einstellungs-Passwort eintragen.\n\nDer Name wird für Gerät und Entity-IDs verwendet, leer bleibt die Seriennummer.\n\nSolange Home Assistant verbunden ist, kann die JK-App nicht verbinden.",
+        "data": {
+          "address": "Gerät",
+          "adapter": "Bluetooth-Adapter",
+          "password": "Einstellungs-Passwort (optional, PIN)",
+          "name": "Name",
+          "entity_mode": "Entitätenansicht",
+          "entity_groups": "Zusätzliche Gruppen"
+        }
+      },
+      "bluetooth_confirm": {
+        "title": "JK BMS gefunden",
+        "description": "**{name}** ({address}) einrichten?\n\nModell: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSeriennummer: {serial_number}\n\nDer Bluetooth-Adapter wird automatisch gewählt. Der Name wird für Gerät und Entity-IDs verwendet, leer bleibt die Seriennummer.",
+        "data": {
+          "password": "Einstellungs-Passwort (optional, PIN)",
+          "name": "Name",
+          "entity_mode": "Entitätenansicht",
+          "entity_groups": "Zusätzliche Gruppen"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
+      "no_devices_found": "Keine BLE-Geräte gefunden. BMS in Reichweite bringen und JK-App trennen.",
+      "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
+      "not_a_jk_bms": "Das Gerät hat nicht mit einem JK-BMS-Erkennungsframe geantwortet."
+    },
+    "error": {
+      "cannot_connect": "Verbindung zum BMS fehlgeschlagen. JK-App schließen und Reichweite prüfen.",
+      "device_not_found": "Das BMS ist beim Bluetooth-Adapter unbekannt oder ausgeschaltet.",
+      "timeout": "Das BMS hat nicht geantwortet. JK-App schließen und erneut versuchen.",
+      "not_a_jk_bms": "Das Gerät hat nicht mit einem JK-BMS-Erkennungsframe geantwortet.",
+      "invalid_password": "Das Passwort darf nur Ziffern enthalten.",
+      "device_not_visible": "Das BMS ist über Bluetooth nicht sichtbar. Prüfe, ob es eingeschaltet und in Reichweite ist und ob die JK-App gerade verbunden ist.",
+      "in_use": "Das BMS hat die Verbindung beendet. Ist die JK-App oder ein anderes Programm gerade mit dem BMS verbunden? Es ist nur eine Verbindung gleichzeitig möglich."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Verbindung und Name",
+        "description": "**Dauerverbindung**: Live-Daten, aber die JK-App kann sich nicht verbinden.\n\n**Intervall**: Home Assistant verbindet, liest einen Frame und trennt wieder. Die JK-App bleibt nutzbar.\n\n**Einstellungs-Passwort**: nur nötig, wenn die JK-App ein Passwort verlangt (ab Werk 123456). Es wird vor Schreibzugriffen an das BMS gesendet.\n\n**Name**: benennt Gerät und Entity-IDs um (`sensor.&lt;name&gt;_&lt;messwert&gt;`).\n\n**Aktualisierung alle**: wie oft die Messwerte an Home Assistant gehen. Das BMS sendet etwa einen Frame pro Sekunde, 0 füllt den Recorder mit einem Eintrag pro Sekunde. 30 oder 60 hält die Historie klein; Schalter und Passwort antworten weiterhin sofort.\n\n**Entitätenansicht**: *Standard* zeigt die üblichen Mess-, Status- und Statistikwerte, *Experte* zusätzlich Statistik, Geräteinfos, Diagnose und alle Einstellungen des BMS. Selbst deaktivierte Entitäten bleiben deaktiviert.",
+        "data": {
+          "mark_offline": "Ohne Daten als nicht verfügbar markieren",
+          "offline_after": "Offline nach",
+          "name": "Name (Gerät und Entity-IDs)",
+          "update_interval": "Aktualisierung alle (Sekunden, 0 = jede Meldung)",
+          "entity_mode": "Entitätenansicht",
+          "entity_groups_title": "Zusätzliche Gruppen (Standardansicht)",
+          "groups_power": "Leistungssensoren",
+          "groups_status": "Statussensoren",
+          "groups_analysis": "Statistik/Diagnose",
+          "groups_config": "Konfiguration"
+        }
+      }
+    },
+    "error": {
+      "invalid_password": "Das Passwort darf nur Ziffern enthalten."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "total_voltage": {
+        "name": "Spannung",
+        "description": "Spannung der gesamten Batterie."
+      },
+      "current": {
+        "name": "Stromstärke",
+        "description": "Strom der Batterie: positiv beim Laden, negativ beim Entladen."
+      },
+      "power": {
+        "name": "Leistung",
+        "description": "Leistung der Batterie: positiv beim Laden, negativ beim Entladen."
+      },
+      "charging_power": {
+        "name": "Ladeleistung",
+        "description": "Leistung, die in die Batterie fließt (0 beim Entladen)."
+      },
+      "discharging_power": {
+        "name": "Entladeleistung",
+        "description": "Leistung, die aus der Batterie fließt (0 beim Laden)."
+      },
+      "state_of_charge": {
+        "name": "Ladezustand",
+        "description": "Vom BMS geschätzter Ladezustand (0–100 %)."
+      },
+      "state_of_health": {
+        "name": "SOH",
+        "description": "Gesundheitszustand der Batterie bezogen auf die Nennkapazität."
+      },
+      "capacity_remaining": {
+        "name": "Ladung",
+        "description": "Aktuell gespeicherte Ladung der Batterie."
+      },
+      "capacity_nominal": {
+        "name": "Nennkapazität",
+        "description": "Vom BMS gemeldete Nennkapazität."
+      },
+      "cycle_count": {
+        "name": "Zyklen",
+        "description": "Anzahl vollständiger Lade- und Entladezyklen."
+      },
+      "total_charging_cycle_capacity": {
+        "name": "Ladedurchsatz",
+        "description": "Ladung, die seit der ersten Nutzung durch die Batterie floss."
+      },
+      "total_runtime": {
+        "name": "Laufzeit",
+        "description": "Zeit seit dem ersten Einschalten des BMS."
+      },
+      "average_cell_voltage": {
+        "name": "Zellspannung Ø",
+        "description": "Durchschnittsspannung aller Zellen."
+      },
+      "delta_cell_voltage": {
+        "name": "Zellspannung Delta",
+        "description": "Unterschied zwischen höchster und niedrigster Zelle (Balance-Qualität)."
+      },
+      "max_voltage_cell": {
+        "name": "Zellindex max",
+        "description": "Nummer der Zelle mit der höchsten Spannung."
+      },
+      "min_voltage_cell": {
+        "name": "Zellindex min",
+        "description": "Nummer der Zelle mit der niedrigsten Spannung."
+      },
+      "mosfet_temperature": {
+        "name": "MOS-Temperatur",
+        "description": "Temperatur der MOSFET-Schalter, die die Batterie verbinden."
+      },
+      "temperature_1": {
+        "name": "Zelltemperatur 1",
+        "description": "Temperatur des ersten Zellsensors."
+      },
+      "temperature_2": {
+        "name": "Zelltemperatur 2",
+        "description": "Temperatur des zweiten Zellsensors."
+      },
+      "balance_current": {
+        "name": "Balancer-Strom",
+        "description": "Strom, mit dem der Balancer die Zellen ausgleicht."
+      },
+      "balancer_status": {
+        "name": "Balancer-Status",
+        "state": {
+          "0": "Aus",
+          "1": "Balancing beim Laden",
+          "2": "Balancing beim Entladen"
+        },
+        "description": "Statuscode des aktiven Balancers."
+      },
+      "faults": {
+        "name": "Aktive Alarme",
+        "description": "Anzahl aktiver Alarme des BMS (0 = kein Alarm)."
+      },
+      "device_model": {
+        "name": "Modell",
+        "description": "Vom BMS gemeldetes Modell."
+      },
+      "manufacturing_date": {
+        "name": "Herstellungsdatum",
+        "description": "Im BMS gespeichertes Herstellungsdatum."
+      },
+      "cell_voltage_1": {
+        "name": "Cell Volt 1",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_1": {
+        "name": "Cell Resistance 1",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_2": {
+        "name": "Cell Volt 2",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_2": {
+        "name": "Cell Resistance 2",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_3": {
+        "name": "Cell Volt 3",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_3": {
+        "name": "Cell Resistance 3",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_4": {
+        "name": "Cell Volt 4",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_4": {
+        "name": "Cell Resistance 4",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_5": {
+        "name": "Cell Volt 5",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_5": {
+        "name": "Cell Resistance 5",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_6": {
+        "name": "Cell Volt 6",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_6": {
+        "name": "Cell Resistance 6",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_7": {
+        "name": "Cell Volt 7",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_7": {
+        "name": "Cell Resistance 7",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_8": {
+        "name": "Cell Volt 8",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_8": {
+        "name": "Cell Resistance 8",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_9": {
+        "name": "Cell Volt 9",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_9": {
+        "name": "Cell Resistance 9",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_10": {
+        "name": "Cell Volt 10",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_10": {
+        "name": "Cell Resistance 10",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_11": {
+        "name": "Cell Volt 11",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_11": {
+        "name": "Cell Resistance 11",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_12": {
+        "name": "Cell Volt 12",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_12": {
+        "name": "Cell Resistance 12",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_13": {
+        "name": "Cell Volt 13",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_13": {
+        "name": "Cell Resistance 13",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_14": {
+        "name": "Cell Volt 14",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_14": {
+        "name": "Cell Resistance 14",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_15": {
+        "name": "Cell Volt 15",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_15": {
+        "name": "Cell Resistance 15",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_16": {
+        "name": "Cell Volt 16",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_16": {
+        "name": "Cell Resistance 16",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_17": {
+        "name": "Cell Volt 17",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_17": {
+        "name": "Cell Resistance 17",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_18": {
+        "name": "Cell Volt 18",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_18": {
+        "name": "Cell Resistance 18",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_19": {
+        "name": "Cell Volt 19",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_19": {
+        "name": "Cell Resistance 19",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_20": {
+        "name": "Cell Volt 20",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_20": {
+        "name": "Cell Resistance 20",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_21": {
+        "name": "Cell Volt 21",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_21": {
+        "name": "Cell Resistance 21",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_22": {
+        "name": "Cell Volt 22",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_22": {
+        "name": "Cell Resistance 22",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_23": {
+        "name": "Cell Volt 23",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_23": {
+        "name": "Cell Resistance 23",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_24": {
+        "name": "Cell Volt 24",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_24": {
+        "name": "Cell Resistance 24",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_25": {
+        "name": "Cell Volt 25",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_25": {
+        "name": "Cell Resistance 25",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_26": {
+        "name": "Cell Volt 26",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_26": {
+        "name": "Cell Resistance 26",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_27": {
+        "name": "Cell Volt 27",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_27": {
+        "name": "Cell Resistance 27",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_28": {
+        "name": "Cell Volt 28",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_28": {
+        "name": "Cell Resistance 28",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_29": {
+        "name": "Cell Volt 29",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_29": {
+        "name": "Cell Resistance 29",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_30": {
+        "name": "Cell Volt 30",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_30": {
+        "name": "Cell Resistance 30",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_31": {
+        "name": "Cell Volt 31",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_31": {
+        "name": "Cell Resistance 31",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "cell_voltage_32": {
+        "name": "Cell Volt 32",
+        "description": "Spannung dieser Zelle."
+      },
+      "cell_resistance_32": {
+        "name": "Cell Resistance 32",
+        "description": "Innenwiderstand dieser Zelle."
+      },
+      "nominal_capacity": {
+        "name": "Kapazität",
+        "description": "Vom BMS gemeldete Nennkapazität."
+      },
+      "aged_capacity": {
+        "name": "Alterungskapazität",
+        "description": "Effektive Kapazität (Nennkapazität mal Gesundheitszustand)."
+      },
+      "cell_voltage_min": {
+        "name": "Zellspannung min",
+        "description": "Spannung der Zelle mit der niedrigsten Spannung."
+      },
+      "cell_voltage_max": {
+        "name": "Zellspannung max",
+        "description": "Spannung der Zelle mit der höchsten Spannung."
+      },
+      "cell_voltage_median": {
+        "name": "Zellspannung Median",
+        "description": "Median aller Zellspannungen."
+      },
+      "link_connects": {
+        "name": "Verbindungen",
+        "description": "Anzahl der Verbindungen, die die Integration zum BMS aufgebaut hat."
+      },
+      "link_age": {
+        "name": "Alter der Verbindung",
+        "description": "Zeit seit dem Aufbau der aktuellen Verbindung."
+      },
+      "num_samples": {
+        "name": "Anzahl Messungen",
+        "description": "Anzahl der empfangenen Messframes."
+      },
+      "energy_charged": {
+        "name": "Geladene Energie",
+        "description": "Aus der Ladeleistung integrierte Energie seit der Einrichtung."
+      },
+      "energy_discharged": {
+        "name": "Entladene Energie",
+        "description": "Aus der Entladeleistung integrierte Energie seit der Einrichtung."
+      },
+      "fault_names": {
+        "name": "Aktive Fehlernamen",
+        "description": "Namen der aktiven Alarme des BMS."
+      },
+      "temperature_3": {
+        "name": "Zelltemperatur 3",
+        "description": "Temperatur des dritten Zellsensors (falls vorhanden)."
+      },
+      "temperature_4": {
+        "name": "Zelltemperatur 4",
+        "description": "Temperatur des vierten Zellsensors (falls vorhanden)."
+      },
+      "temperature_5": {
+        "name": "Zelltemperatur 5",
+        "description": "Temperatur des fünften Zellsensors (falls vorhanden)."
+      },
+      "heating_current": {
+        "name": "Heizstrom",
+        "description": "Strom, der in die Batterieheizung fließt."
+      },
+      "device_time": {
+        "name": "Gerätezeit",
+        "description": "Uhrzeit des BMS."
+      },
+      "enabled_cells_mask": {
+        "name": "Aktive Zellenmaske",
+        "description": "Bitmaske der vom BMS überwachten Zellen."
+      },
+      "temperature_sensor_presence": {
+        "name": "Temperatursensor-Maske",
+        "description": "Bitmaske der vom BMS erkannten Temperatursensoren."
+      },
+      "wire_resistance_warning": {
+        "name": "Warnung Zellkabelwiderstand",
+        "description": "Meldet eine Warnung zum Widerstand eines Zellkabels."
+      },
+      "user_alarm": {
+        "name": "Benutzeralarm 1",
+        "description": "Benutzeralarm 1 des BMS."
+      },
+      "user_alarm_2": {
+        "name": "Benutzeralarm 2",
+        "description": "Benutzeralarm 2 des BMS."
+      },
+      "switch_status_mask": {
+        "name": "Schalterstatus-Maske",
+        "description": "Bitmaske aller Schalterzustände des BMS."
+      },
+      "discharge_current_correction": {
+        "name": "Entladestrom-Korrektur",
+        "description": "Korrekturwert, den das BMS auf den Messstrom anwendet."
+      },
+      "charge_current_sensor_voltage": {
+        "name": "Spannung Ladestromsensor",
+        "description": "Rohspannung des Ladestromsensors."
+      },
+      "discharge_current_sensor_voltage": {
+        "name": "Spannung Entladestromsensor",
+        "description": "Rohspannung des Entladestromsensors."
+      },
+      "battery_voltage_correction": {
+        "name": "Batteriespannungs-Korrektur",
+        "description": "Korrekturwert, den das BMS auf die Batteriespannung anwendet."
+      },
+      "battery_voltage_raw": {
+        "name": "Batteriespannung Rohwert",
+        "description": "Unkorrigierte Batteriespannung der Messschaltung."
+      },
+      "detail_log_count": {
+        "name": "Anzahl Detailprotokolle",
+        "description": "Anzahl der im BMS gespeicherten Detailprotokolle."
+      },
+      "charge_status_time": {
+        "name": "Ladezustandszeit",
+        "description": "Zeit, die das BMS im aktuellen Ladezustand ist."
+      },
+      "charge_status": {
+        "name": "Ladezustandscode",
+        "description": "Ladezustandscode des BMS."
+      },
+      "cell_type": {
+        "name": "Zelltyp",
+        "description": "Im BMS eingestellte Zellchemie.",
+        "state": {
+          "lto": "LTO",
+          "lipo": "LiPo",
+          "liion": "Li-Ion",
+          "lifepo4": "LiFePO4",
+          "titanate": "Titanat",
+          "unknown": "Unbekannt"
+        }
+      },
+      "frame_counter": {
+        "name": "Frame-Zähler",
+        "description": "Zähler der Messframes, die das BMS sendet."
+      },
+      "smart_sleep_countdown": {
+        "name": "Smart-Sleep-Countdown",
+        "description": "Restzeit bis das BMS in den Smart Sleep geht."
+      },
+      "emergency_time_countdown": {
+        "name": "Notfall-Countdown",
+        "description": "Restzeit der Notfallfunktion des BMS."
+      },
+      "discharge_ocp_recovery_countdown": {
+        "name": "Entlade-OCP-Erholungs-Countdown",
+        "description": "Restzeit bis der Entlade-Überstromschutz aufgehoben wird."
+      },
+      "discharge_scp_recovery_countdown": {
+        "name": "Entlade-Kurzschluss-Erholungs-Countdown",
+        "description": "Restzeit bis der Entlade-Kurzschlussschutz aufgehoben wird."
+      },
+      "charge_ocp_recovery_countdown": {
+        "name": "Lade-OCP-Erholungs-Countdown",
+        "description": "Restzeit bis der Lade-Überstromschutz aufgehoben wird."
+      },
+      "charge_scp_recovery_countdown": {
+        "name": "Lade-Kurzschluss-Erholungs-Countdown",
+        "description": "Restzeit bis der Lade-Kurzschlussschutz aufgehoben wird."
+      },
+      "cell_uvp_recovery_countdown": {
+        "name": "Zell-UVP-Erholungs-Countdown",
+        "description": "Restzeit bis der Unterspannungsschutz aufgehoben wird."
+      },
+      "cell_ovp_recovery_countdown": {
+        "name": "Zell-OVP-Erholungs-Countdown",
+        "description": "Restzeit bis der Überspannungsschutz aufgehoben wird."
+      },
+      "device_name": {
+        "name": "Gerätename",
+        "description": "Im BMS gespeicherter Name."
+      },
+      "device_hardware_version": {
+        "name": "Hardware-Version",
+        "description": "Hardware-Version des BMS."
+      },
+      "device_software_version": {
+        "name": "Software-Version",
+        "description": "Firmware-Version des BMS."
+      },
+      "device_serial_number": {
+        "name": "Seriennummer",
+        "description": "Seriennummer des BMS."
+      },
+      "device_power_on_count": {
+        "name": "Einschaltzähler",
+        "description": "Anzahl der Einschaltvorgänge des BMS."
+      },
+      "device_user_data": {
+        "name": "Benutzerdaten",
+        "description": "Benutzerdatenfeld 1 des BMS."
+      },
+      "device_user_data_2": {
+        "name": "Benutzerdaten 2",
+        "description": "Benutzerdatenfeld 2 des BMS."
+      },
+      "device_supported_commands": {
+        "name": "Unterstützte Befehle",
+        "description": "Bitmaske der von der Firmware unterstützten Einstellungen."
+      },
+      "device_has_clock": {
+        "name": "Hat Uhr",
+        "description": "Gibt an, ob das BMS eine Echtzeituhr hat."
+      },
+      "device_address": {
+        "name": "Geräteadresse",
+        "description": "Adresse des BMS am internen Bus."
+      },
+      "settings_controls": {
+        "name": "Steuerflags",
+        "description": "Bitmaske der Steuerschalter des BMS."
+      },
+      "data_field_enable_control": {
+        "name": "Datenfeld-Steuerung",
+        "description": "Bitmaske, die angibt, welche Datenfelder das BMS sendet."
+      },
+      "connection_status": {
+        "name": "Verbindungsstatus",
+        "state": {
+          "online": "Online",
+          "offline": "Offline"
+        },
+        "description": "Gibt an, ob das BMS gerade Daten liefert."
+      },
+      "last_error": {
+        "name": "Letzter Fehler",
+        "description": "Letztes Verbindungsproblem der Integration."
+      },
+      "wire_resistance_1": {
+        "name": "Kabelwiderstand 1",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_2": {
+        "name": "Kabelwiderstand 2",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_3": {
+        "name": "Kabelwiderstand 3",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_4": {
+        "name": "Kabelwiderstand 4",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_5": {
+        "name": "Kabelwiderstand 5",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_6": {
+        "name": "Kabelwiderstand 6",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_7": {
+        "name": "Kabelwiderstand 7",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_8": {
+        "name": "Kabelwiderstand 8",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_9": {
+        "name": "Kabelwiderstand 9",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_10": {
+        "name": "Kabelwiderstand 10",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_11": {
+        "name": "Kabelwiderstand 11",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_12": {
+        "name": "Kabelwiderstand 12",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_13": {
+        "name": "Kabelwiderstand 13",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_14": {
+        "name": "Kabelwiderstand 14",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_15": {
+        "name": "Kabelwiderstand 15",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_16": {
+        "name": "Kabelwiderstand 16",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_17": {
+        "name": "Kabelwiderstand 17",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_18": {
+        "name": "Kabelwiderstand 18",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_19": {
+        "name": "Kabelwiderstand 19",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_20": {
+        "name": "Kabelwiderstand 20",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_21": {
+        "name": "Kabelwiderstand 21",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_22": {
+        "name": "Kabelwiderstand 22",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_23": {
+        "name": "Kabelwiderstand 23",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_24": {
+        "name": "Kabelwiderstand 24",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_25": {
+        "name": "Kabelwiderstand 25",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_26": {
+        "name": "Kabelwiderstand 26",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_27": {
+        "name": "Kabelwiderstand 27",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_28": {
+        "name": "Kabelwiderstand 28",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_29": {
+        "name": "Kabelwiderstand 29",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_30": {
+        "name": "Kabelwiderstand 30",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_31": {
+        "name": "Kabelwiderstand 31",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      },
+      "wire_resistance_32": {
+        "name": "Kabelwiderstand 32",
+        "description": "Eingestellter Widerstand des Batteriekabels dieser Zelle."
+      }
+    },
+    "binary_sensor": {
+      "charging": {
+        "name": "Ladestatus",
+        "description": "An, solange die Batterie geladen wird."
+      },
+      "discharging": {
+        "name": "Entladen",
+        "description": "An, solange die Batterie entladen wird."
+      },
+      "balancing": {
+        "name": "Balancing",
+        "description": "An, solange der Balancer die Zellen ausgleicht."
+      },
+      "charging_mosfet": {
+        "name": "Ladeschalter",
+        "description": "Zustand des Lade-MOSFET des BMS."
+      },
+      "discharging_mosfet": {
+        "name": "Entladeschalter",
+        "description": "Zustand des Entlade-MOSFET des BMS."
+      },
+      "fault": {
+        "name": "Problem",
+        "description": "An, solange das BMS mindestens einen Alarm meldet."
+      },
+      "precharging": {
+        "name": "Vorladen",
+        "description": "An, solange der Wechselrichter die Batterie vorlädt."
+      },
+      "heater": {
+        "name": "Heizung",
+        "description": "An, solange die Batterieheizung läuft."
+      },
+      "charger_plugged": {
+        "name": "Ladegerät angeschlossen",
+        "description": "An, solange ein Ladegerät angeschlossen ist."
+      },
+      "pcl_module": {
+        "name": "PCL-Modul",
+        "description": "Zustand des PCL-Moduls des BMS."
+      }
+    },
+    "switch": {
+      "charging_mosfet": {
+        "name": "Laden",
+        "description": "Schaltet den Lade-MOSFET. Aus unterbricht den Ladepfad."
+      },
+      "discharging_mosfet": {
+        "name": "Entladen",
+        "description": "Schaltet den Entlade-MOSFET. Aus trennt den Lastausgang."
+      },
+      "balancer": {
+        "name": "Balancer",
+        "description": "Schaltet den Zellbalancer des BMS."
+      },
+      "heating_switch": {
+        "name": "Heizung",
+        "description": "Schaltet die Batterieheizung."
+      },
+      "disable_temperature_sensors": {
+        "name": "Temperatursensoren deaktivieren",
+        "description": "Ignoriert die Zelltemperatursensoren."
+      },
+      "gps_heartbeat": {
+        "name": "GPS-Heartbeat",
+        "description": "Sendet GPS-Heartbeat-Daten."
+      },
+      "display_always_on": {
+        "name": "Display immer an",
+        "description": "Lässt das Display des BMS eingeschaltet."
+      },
+      "special_charger": {
+        "name": "Spezialladegerät",
+        "description": "Aktiviert den Spezialladegerät-Modus."
+      },
+      "smart_sleep": {
+        "name": "Smart Sleep",
+        "description": "Lässt das BMS in den Smart Sleep gehen statt abzuschalten."
+      },
+      "disable_pcl_module": {
+        "name": "PCL-Modul deaktivieren",
+        "description": "Schaltet das PCL-Modul ab."
+      },
+      "timed_stored_data": {
+        "name": "Zeitgesteuerte Speicherung",
+        "description": "Speichert die Messwerte zu festen Zeiten."
+      },
+      "charging_float_mode": {
+        "name": "Lade-Erhaltungsmodus",
+        "description": "Nutzt Erhaltungsladung nach der Vollladung."
+      },
+      "dry_contact_alarm_intermittent": {
+        "name": "Trockenkontakt-Alarm intermittierend",
+        "description": "Schaltet den Trockenkontakt-Alarm ein und aus."
+      },
+      "discharge_ocp_ii": {
+        "name": "Entlade-OCP II",
+        "description": "Aktiviert den zweiten Entlade-Überstromschutz."
+      },
+      "discharge_ocp_iii": {
+        "name": "Entlade-OCP III",
+        "description": "Aktiviert den dritten Entlade-Überstromschutz."
+      },
+      "gps_locked_charging": {
+        "name": "GPS-gesperrtes Laden",
+        "description": "Blockiert das Laden ohne GPS-Fix."
+      },
+      "gps_locked_discharging": {
+        "name": "GPS-gesperrtes Entladen",
+        "description": "Blockiert das Entladen ohne GPS-Fix."
+      }
+    },
+    "number": {
+      "smart_sleep_voltage": {
+        "name": "Smart-Sleep-Spannung",
+        "description": "Spannung, unter der das BMS in den Smart Sleep darf."
+      },
+      "cell_undervoltage_protection": {
+        "name": "Zell-Unterspannungsschutz",
+        "description": "Niedrigste Zellspannung, bevor das BMS die Last trennt."
+      },
+      "cell_undervoltage_recovery": {
+        "name": "Zell-Unterspannung-Erholung",
+        "description": "Zellspannung, ab der die Last wieder verbunden wird."
+      },
+      "cell_overvoltage_protection": {
+        "name": "Zell-Überspannungsschutz",
+        "description": "Höchste Zellspannung, bevor das BMS das Laden stoppt."
+      },
+      "cell_overvoltage_recovery": {
+        "name": "Zell-Überspannung-Erholung",
+        "description": "Zellspannung, unter der das Laden wieder startet."
+      },
+      "balance_trigger_voltage": {
+        "name": "Balancing-Auslösespannung",
+        "description": "Spannungsunterschied, der den Balancer startet."
+      },
+      "cell_soc100_voltage": {
+        "name": "SOC-100%-Spannung",
+        "description": "Zellspannung bei 100 % Ladezustand."
+      },
+      "cell_soc0_voltage": {
+        "name": "SOC-0%-Spannung",
+        "description": "Zellspannung bei 0 % Ladezustand."
+      },
+      "cell_request_charge_voltage": {
+        "name": "Ladespannung anfordern",
+        "description": "Ladespannung, die das BMS vom Ladegerät anfordert."
+      },
+      "cell_request_float_voltage": {
+        "name": "Erhaltungsspannung anfordern",
+        "description": "Erhaltungsspannung, die das BMS vom Ladegerät anfordert."
+      },
+      "power_off_voltage": {
+        "name": "Abschaltschwelle",
+        "description": "Batteriespannung, unter der das BMS abschaltet."
+      },
+      "max_charge_current": {
+        "name": "Max. Ladestrom",
+        "description": "Maximaler Strom, den das BMS zum Laden zulässt."
+      },
+      "charge_ocp_delay": {
+        "name": "Lade-OCP-Verzögerung",
+        "description": "Zeit, die ein Überstrom anhalten muss, bevor das Laden stoppt."
+      },
+      "charge_ocp_recovery_time": {
+        "name": "Lade-OCP-Erholungszeit",
+        "description": "Zeit, bis das Laden nach einem Überstrom wieder erlaubt ist."
+      },
+      "max_discharge_current": {
+        "name": "Max. Entladestrom",
+        "description": "Maximaler Strom, den das BMS zum Entladen zulässt."
+      },
+      "discharge_ocp_delay": {
+        "name": "Entlade-OCP-Verzögerung",
+        "description": "Zeit, die ein Überstrom anhalten muss, bevor das Entladen stoppt."
+      },
+      "discharge_ocp_recovery_time": {
+        "name": "Entlade-OCP-Erholungszeit",
+        "description": "Zeit, bis das Entladen nach einem Überstrom wieder erlaubt ist."
+      },
+      "short_circuit_protection_recovery_time": {
+        "name": "Kurzschlussschutz-Erholungszeit",
+        "description": "Zeit, bis das BMS nach einem Kurzschluss wieder arbeitet."
+      },
+      "max_balance_current": {
+        "name": "Max. Balancerstrom",
+        "description": "Maximaler Strom, den der Balancer nutzen darf."
+      },
+      "charge_overtemperature_protection": {
+        "name": "Lade-Übertemperaturschutz",
+        "description": "Zelltemperatur, bei der das Laden gestoppt wird."
+      },
+      "charge_overtemperature_recovery": {
+        "name": "Lade-Übertemperatur-Erholung",
+        "description": "Temperatur, unter der das Laden wieder startet."
+      },
+      "discharge_overtemperature_protection": {
+        "name": "Entlade-Übertemperaturschutz",
+        "description": "Temperatur, bei der das Entladen gestoppt wird."
+      },
+      "discharge_overtemperature_recovery": {
+        "name": "Entlade-Übertemperatur-Erholung",
+        "description": "Temperatur, unter der das Entladen wieder startet."
+      },
+      "charge_undertemperature_protection": {
+        "name": "Lade-Untertemperaturschutz",
+        "description": "Niedrigste Temperatur, bei der das BMS lädt."
+      },
+      "charge_undertemperature_recovery": {
+        "name": "Lade-Untertemperatur-Erholung",
+        "description": "Temperatur, ab der das Laden wieder erlaubt ist."
+      },
+      "mosfet_overtemperature_protection": {
+        "name": "MOSFET-Übertemperaturschutz",
+        "description": "MOSFET-Temperatur, bei der das BMS abschaltet."
+      },
+      "mosfet_overtemperature_recovery": {
+        "name": "MOSFET-Übertemperatur-Erholung",
+        "description": "MOSFET-Temperatur, unter der das BMS wieder einschaltet."
+      },
+      "cell_count": {
+        "name": "Zellenzahl",
+        "description": "Anzahl der vom BMS überwachten Zellen."
+      },
+      "nominal_capacity_settings": {
+        "name": "Nennkapazität",
+        "description": "Kapazität der Batterie für die Ladezustandsberechnung."
+      },
+      "scp_delay": {
+        "name": "Kurzschlussschutz-Verzögerung",
+        "description": "Verzögerung des Kurzschlussschutzes."
+      },
+      "balancing_start_voltage": {
+        "name": "Balancing-Startspannung",
+        "description": "Zellspannung, ab der der Balancer startet."
+      },
+      "discharge_precharge_time": {
+        "name": "Entlade-Vorladezeit",
+        "description": "Zeit, die der Wechselrichter vor dem Entladen vorladen darf."
+      },
+      "heating_start_temperature": {
+        "name": "Heizung Starttemperatur",
+        "description": "Temperatur, bei der die Heizung startet."
+      },
+      "heating_stop_temperature": {
+        "name": "Heizung Stopptemperatur",
+        "description": "Temperatur, bei der die Heizung stoppt."
+      },
+      "smart_sleep_delay": {
+        "name": "Smart-Sleep-Verzögerung",
+        "description": "Zeit ohne Aktivität, bis das BMS in den Smart Sleep geht."
+      },
+      "discharge_undertemperature_protection": {
+        "name": "Entlade-Untertemperaturschutz",
+        "description": "Niedrigste Temperatur, bei der das BMS entlädt."
+      },
+      "discharge_undertemperature_recovery": {
+        "name": "Entlade-Untertemperatur-Erholung",
+        "description": "Temperatur, ab der das Entladen wieder erlaubt ist."
+      }
+    },
+    "select": {
+      "multiplexed_port_mode": {
+        "name": "Multiplexer-Anschlussmodus",
+        "description": "Protokoll des Multiplexer-Anschlusses (CAN oder RS485)."
+      }
+    }
+  },
+  "selector": {
+    "entity_mode": {
+      "options": {
+        "default": {
+          "name": "Standard",
+          "description": "Nur die wichtigen Messwerte, Statussensoren und Statistik – ein aufgeräumtes Dashboard."
+        },
+        "expert": {
+          "name": "Experte",
+          "description": "Standard plus Statistik, Geräteinfos, Diagnose und alle Einstellungen des BMS."
+        }
+      }
+    },
+    "entity_groups": {
+      "options": {
+        "battery_cells": {
+          "name": "Zellen 9 – 32",
+          "description": "Zellspannungen einer Batterie mit mehr als acht Zellen."
+        },
+        "temperatures": {
+          "name": "Zelltemperatursensoren 3 – 5",
+          "description": "Weitere Temperatursensoren, z. B. einer zweiten Batterie oder der BMS-Platine."
+        },
+        "current_capacity": {
+          "name": "Balancer-/Heizstrom, Nennkapazität",
+          "description": "Balancerstrom, Heizstrom und die vom BMS gemeldete Nennkapazität."
+        },
+        "cell_resistance": {
+          "name": "Zellenwiderstände",
+          "description": "Innenwiderstand jeder Zelle, wie ihn der Balancer misst."
+        },
+        "wire_resistance": {
+          "name": "Kabelwiderstände der eingestellten Zellen",
+          "description": "Eingestellter Widerstand der Zellkabel, den das BMS beim Balancing nutzt."
+        },
+        "energy_throughput": {
+          "name": "Ladedurchsatz",
+          "description": "Ladung, die seit der ersten Nutzung durch die Batterie floss."
+        },
+        "device_info": {
+          "name": "Geräteinfos",
+          "description": "Modell, Versionen, Herstellungsdatum, Seriennummer, Zellchemie und Spannungen der Stromsensoren."
+        },
+        "connection_diagnostics": {
+          "name": "Verbindungsdiagnose",
+          "description": "Verbindungszustand, letzter Fehler, Uhrzeit des BMS sowie MOS- und Ladegerätzustände."
+        },
+        "status_details": {
+          "name": "Statusdetails",
+          "description": "Fehlernamen, Ladezustandscode sowie Vorlade-/PCL-Zustände."
+        },
+        "flags_and_masks": {
+          "name": "Bitmasken und Steuerflags",
+          "description": "Rohe Bitmasken des BMS (Zellen, Sensoren, Schalter, Datenfelder)."
+        },
+        "raw_values": {
+          "name": "Roh- und Korrekturwerte",
+          "description": "Unkorrigierte Messwerte und Zähler des Protokolls."
+        },
+        "counters": {
+          "name": "Countdowns",
+          "description": "Restzeiten der Schutz-Erholung und Schlaf-Timer."
+        },
+        "protection_controls": {
+          "name": "Schutzeinstellungen",
+          "description": "Spannungen, Ströme, Temperaturen und Verzögerungen der Schutzfunktionen."
+        },
+        "switching_controls": {
+          "name": "Schalt- und Verhaltenseinstellungen",
+          "description": "Weitere Schalter des BMS (Heizung, Display, Sleep, GPS und Schutzmodi)."
+        }
+      }
+    }
+  }
+}

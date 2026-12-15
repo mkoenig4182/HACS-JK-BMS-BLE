@@ -96,9 +96,12 @@ REG_HEATING_STOP_TEMP: Final = 0x38
 REG_SMART_SLEEP_DELAY: Final = 0x39
 REG_DISCHARGE_UTP: Final = 0x3A
 REG_DISCHARGE_UTP_RECOVERY: Final = 0x3B
+# Sets the clock of the BMS (only models with a real-time clock answer it).
+REG_TIME_SYNC: Final = 0x6C
+
 # Risky commands deliberately not exposed: 0x64 voltage calibration,
 # 0x67 current calibration, 0x68..0x6A chemistry presets, 0x6B emergency,
-# 0x6C time sync, 0x6E/0x6F SOC/SOH calibration, 0x9B device name,
+# 0x6E/0x6F SOC/SOH calibration, 0x9B device name,
 # 0x9C device password, 0x9D factory reset, 0x9F/0xA2 user data,
 # 0xA0 settings password, 0xA3 erase all data.
 
@@ -111,6 +114,11 @@ KEEPALIVE: Final = b"AT\r\n"
 READY_FRAME: Final = COMMAND_HEADER + bytes((0xC8, 0x01, 0x01)) + bytes(12) + b"\x44"
 # The BMS reports -2000 for a temperature sensor that is not connected.
 TEMPERATURE_NOT_CONNECTED: Final = -200.0
+
+
+def encode_time(timestamp: int) -> int:
+    """Return the clock value of the BMS for a unix timestamp."""
+    return max(0, min(timestamp - JK_TIME_EPOCH, 0xFFFFFFFF))
 
 
 def checksum(data: bytes | bytearray) -> int:

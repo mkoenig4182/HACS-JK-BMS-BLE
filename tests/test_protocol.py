@@ -216,3 +216,13 @@ def test_acknowledgements_keep_status() -> None:
     frame[6] = 0x02
     frame[19] = protocol.checksum(frame[:19])
     assert protocol.find_acknowledgements(bytes(frame)) == ((0x02, 0),)
+
+
+def test_encode_time_uses_the_jk_epoch() -> None:
+    """The clock counts seconds since 2020-01-01 (UTC+8)."""
+    assert protocol.encode_time(protocol.JK_TIME_EPOCH) == 0
+    assert protocol.encode_time(protocol.JK_TIME_EPOCH + 3600) == 3600
+    assert protocol.encode_time(0) == 0
+    command = protocol.build_command(protocol.REG_TIME_SYNC, 3600, 4)
+    assert command[4] == 0x6C
+    assert command[6:10] == (3600).to_bytes(4, "little")

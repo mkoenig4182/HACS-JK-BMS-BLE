@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import json
 import pathlib
+import time
 
 import pytest
 from homeassistant import config_entries
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from test_integration import (
     ADDRESS,
@@ -18,7 +21,15 @@ from test_integration import (
 )
 
 import custom_components.jk_bms_ble as jk
-from custom_components.jk_bms_ble import binary_sensor, number, select, sensor, switch
+from custom_components.jk_bms_ble import (
+    binary_sensor,
+    button,
+    number,
+    protocol,
+    select,
+    sensor,
+    switch,
+)
 from custom_components.jk_bms_ble.const import (
     CONF_ADDRESS,
     CONF_ENTITY_GROUPS,
@@ -239,3 +250,49 @@ async def test_options_flow_stores_the_view(hass: HomeAssistant) -> None:
     assert entry.data[CONF_ENTITY_GROUPS] == ["battery_cells"]
     # The view never ends up in the options.
     assert CONF_ENTITY_MODE not in result["data"]
+
+
+async def test_clock_sync_writes_the_current_time(hass: HomeAssistant) -> None:
+    """The clock button sends the Home Assistant time as 0x6C."""
+    cell_data, settings, _info = transport_frames()
+    info = bytearray(_device_info_frame(cell_data))
+    info[163] |= 0x10  # the BMS reports a real-time clock
+    info[299] = protocol.checksum(info[:299])
+    transport = FakeTransport(cell_data, settings, bytes(info))
+    entry = await _setup(hass, transport)
+    coordinator = entry.runtime_data
+    assert coordinator.device_info is not None
+    assert coordinator.device_info.has_clock
+    before = int(time.time())
+    await coordinator.async_sync_clock()
+    after = int(time.time())
+    writes = [write for write in transport.writes if write[0] == 0x6C]
+    assert len(writes) == 1
+    written = writes[0][1] + protocol.JK_TIME_EPOCH
+    assert before - 2 <= written <= after + 2
+
+
+async def test_clock_sync_without_clock_is_refused(hass: HomeAssistant) -> None:
+    """A BMS without a real-time clock refuses the command before writing."""
+    cell_data, settings, _info = transport_frames()
+    transport = FakeTransport(cell_data, settings, _device_info_frame(cell_data))
+    entry = await _setup(hass, transport)
+    coordinator = entry.runtime_data
+    with pytest.raises(HomeAssistantError):
+        await coordinator.async_sync_clock()
+    assert not [write for write in transport.writes if write[0] == 0x6C]
+
+
+def test_statistics_sensors_are_diagnostic() -> None:
+    """Aging capacity, cycles, SOH and runtime live in the diagnostics."""
+    for key in ("aged_capacity", "cycle_count", "state_of_health", "total_runtime"):
+        description = next(item for item in sensor.SENSOR_TYPES if item.key == key)
+        assert description.entity_category is EntityCategory.DIAGNOSTIC, key
+        assert entity_tier("sensor", key).tier == TIER_CORE, key
+
+
+def test_clock_button_is_a_config_entity() -> None:
+    """The clock sync button is one-shot, hidden in the default view."""
+    description = button.BUTTONS[0]
+    assert description.entity_category is EntityCategory.CONFIG
+    assert entity_tier("button", description.key) == entity_tier("number", "x")

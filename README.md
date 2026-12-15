@@ -116,6 +116,8 @@ Vorladen, Heizung, Ladegerät angeschlossen, PCL-Modul.
   Zellenzahl, Nennkapazität, Balancing-Startspannung, Heizungsstart/-stopp,
   Smart-Sleep-Verzögerung u. a.
 - **Auswahl:** Multiplexer-Anschlussmodus.
+- **Button:** *Uhrzeit synchronisieren* (nur bei Modellen mit Echtzeituhr) setzt
+  die BMS-Uhr auf die Zeit von Home Assistant.
 
 Jede Änderung wird vor dem Senden geprüft (Bereich, Befehls-Bitmaske) und muss
 vom BMS per ACK-Status `0x01` und neuem Settings-Frame mit passendem Wert

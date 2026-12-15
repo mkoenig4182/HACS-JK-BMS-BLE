@@ -54,9 +54,11 @@ weil die Zellenzahl bei manchen BMS schwankt).
   `switch_status_mask` (`balancer_status` bleibt `core`)
 
 ### Statistik / Diagnose
-- `core`: `energy_charged`, `energy_discharged`, `total_runtime`,
-  `state_of_health`, `cell_voltage_min`, `cell_voltage_max`,
-  `cell_voltage_median`, `average_cell_voltage`, `delta_cell_voltage`
+- `core` (als `diagnostic`): `energy_charged`, `energy_discharged`,
+  `total_runtime`, `state_of_health`, `aged_capacity`, `cycle_count` – in der
+  Standardansicht sichtbar, aber in der Entitätengruppe „Diagnose“
+- `core`: `cell_voltage_min`, `cell_voltage_max`, `cell_voltage_median`,
+  `average_cell_voltage`, `delta_cell_voltage`
 - `groups` (Expert): `total_charging_cycle_capacity`, `min_voltage_cell`,
   `max_voltage_cell`, `cell_resistance_1..8`, `device_power_on_count`,
   `device_hardware_version`, `device_software_version`, `manufacturing_date`,

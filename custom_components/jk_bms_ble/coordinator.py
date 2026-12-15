@@ -19,6 +19,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
 from .bt import async_ble_device, async_register_address_callback
 from .const import (
@@ -52,6 +53,8 @@ from .const import (
 from .protocol import (
     CMD_CELL_INFO,
     CMD_DEVICE_INFO,
+    JK_TIME_EPOCH,
+    REG_TIME_SYNC,
     SETTINGS_BY_REGISTER,
     CellData,
     DeviceInfo,
@@ -59,6 +62,7 @@ from .protocol import (
     Settings,
     SettingValue,
     encode_setting_value,
+    encode_time,
     normalize_password,
     setting_matches,
 )
@@ -714,6 +718,46 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
             raise HomeAssistantError(
                 "The settings password does not match the password stored in the BMS"
             )
+
+    def hass_time(self) -> int:
+        """Return the current time of Home Assistant as unix timestamp.
+
+        Home Assistant keeps its clock in UTC, ``datetime.now`` of the host
+        may be local: the BMS expects UTC seconds.
+        """
+        return int(dt_util.utcnow().timestamp())
+
+    async def async_sync_clock(self, timestamp: int | None = None) -> None:
+        """Set the clock of the BMS to ``timestamp`` (default: now).
+
+        Only models that report a real-time clock accept the command; the
+        settings frame does not carry the time, so no readback is possible.
+        """
+        info = self.device_info
+        if info is not None and not info.has_clock:
+            raise HomeAssistantError("The BMS does not report a real-time clock")
+        async with self._write_lock:
+            if not self._transport.connected:
+                raise HomeAssistantError(
+                    f"{self.device_name or self.address}: not connected"
+                )
+            await self._check_password()
+            value = encode_time(
+                int(timestamp if timestamp is not None else self.hass_time())
+            )
+            # Keep the pause since the last data query: a write during an
+            # answer is acknowledged but dropped.
+            last = self._last_query_at
+            if last is not None:
+                wait = WRITE_SETTLE - (self.hass.loop.time() - last)
+                if wait > 0:
+                    await asyncio.sleep(wait)
+            acknowledged = await self._transport.async_send_with_ack(
+                REG_TIME_SYNC, value, 4
+            )
+        if not acknowledged:
+            raise HomeAssistantError("The BMS did not acknowledge the time")
+        _LOGGER.debug("%s: clock set to %s", self.address, value + JK_TIME_EPOCH)
 
     async def async_refresh_details(self) -> None:
         """Request device info and settings, used by diagnostics."""

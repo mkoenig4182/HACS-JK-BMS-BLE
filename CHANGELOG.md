@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.1
+
+- **Diagnose-Zuordnung:** Alterungskapazität, Zyklen, SOH und Laufzeit stehen
+  jetzt in der Entitätengruppe **Diagnose** (bleiben in der Standardansicht
+  sichtbar) – reine Sortierung, keine Werteänderung
+- **Uhrzeit synchronisieren (neu):** Button im Abschnitt *Konfiguration*
+  (sichtbar im Expertenmodus) setzt die Echtzeituhr des BMS auf die aktuelle
+  Zeit von Home Assistant (Befehl `0x6C`, Sekunden ab 01.01.2020 UTC+8). Der
+  Button erscheint nur bei BMS, die eine Uhr melden; der Befehl wird vor dem
+  Senden auf Uhr-Unterstützung geprüft
+
 ## 0.8.0
 
 - **Entitätenansicht (neu):** *Standard* zeigt nur die wichtigen Messwerte,

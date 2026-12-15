@@ -1045,6 +1045,12 @@
         "name": "Multiplexed port mode",
         "description": "Protocol of the multiplexed communication port (CAN or RS485)."
       }
+    },
+    "button": {
+      "sync_clock": {
+        "name": "Sync clock",
+        "description": "Synchronise the clock of the BMS with the time of Home Assistant. The BMS clock counts from 2020-01-01 (UTC+8) and is only synced when this button is pressed."
+      }
     }
   },
   "selector": {

@@ -251,6 +251,7 @@ def entity_tier(platform: str, key: str) -> EntityTier:
         return binary_sensor_tier(key)
     if platform == "switch":
         return switch_tier(key)
+    # Number, select and button belong to the configuration.
     return setting_tier(key)
 
 

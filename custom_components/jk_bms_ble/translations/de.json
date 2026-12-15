@@ -1046,6 +1046,12 @@
         "name": "Multiplexer-Anschlussmodus",
         "description": "Protokoll des Multiplexer-Anschlusses (CAN oder RS485)."
       }
+    },
+    "button": {
+      "sync_clock": {
+        "name": "Uhrzeit synchronisieren",
+        "description": "Setzt die Uhr des BMS auf die aktuelle Zeit von Home Assistant. Die BMS-Uhr zählt ab 01.01.2020 (UTC+8) und wird nur beim Drücken dieses Buttons gesetzt."
+      }
     }
   },
   "selector": {

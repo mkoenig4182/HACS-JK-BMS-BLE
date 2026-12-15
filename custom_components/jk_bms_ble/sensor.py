@@ -165,6 +165,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
         suggested_display_precision=2,
         icon="mdi:battery-heart-variant",
         value_fn=_aged_capacity,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     JkBmsSensorDescription(
         key="state_of_health",
@@ -174,6 +175,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
         suggested_display_precision=1,
         icon="mdi:battery-heart-variant",
         value_fn=lambda data: data.state_of_health,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     JkBmsSensorDescription(
         key="total_charging_cycle_capacity",
@@ -190,6 +192,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:battery-sync",
         value_fn=lambda data: data.cycle_count,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     JkBmsSensorDescription(
         key="capacity_remaining",
@@ -236,6 +239,7 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
         native_unit_of_measurement="s",
         icon="mdi:clock",
         value_fn=lambda data: data.total_runtime,
+        entity_category=EntityCategory.DIAGNOSTIC,
     ),
     JkBmsSensorDescription(
         key="cell_voltage_min",
