@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.3
+
+- **README:** Badge zum Öffnen der Repository-Dialoge in Home Assistant
+
 ## 0.8.2
 
 - **Uhr-Button erscheint immer:** das Geräteinfo-Frame (mit der Uhr-Angabe)
