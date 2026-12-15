@@ -50,26 +50,29 @@ ensure_branch() {
   git switch --track "$branch" >/dev/null 2>&1 && git switch - >/dev/null 2>&1
 }
 
-python_exe() {
-  if [ -x "$ROOT/.venv/bin/python" ]; then echo "$ROOT/.venv/bin/python"; else echo python3; fi
-}
-
-ruff_exe() {
-  if [ -x "$ROOT/.venv/bin/ruff" ]; then echo "$ROOT/.venv/bin/ruff"; else echo ruff; fi
+# Test environment: the local venv, else $RELEASE_PYTHON (a python that has
+# pytest-homeassistant-custom-component and ruff), else plain python3.
+test_python() {
+  if [ -n "${RELEASE_PYTHON:-}" ]; then echo "$RELEASE_PYTHON"; return; fi
+  if [ -x "$ROOT/.venv/bin/python" ]; then echo "$ROOT/.venv/bin/python"; return; fi
+  if [ -x /tmp/opencode/.venv/bin/python ]; then echo /tmp/opencode/.venv/bin/python; return; fi
+  echo python3
 }
 
 run_checks() {
-  log "Ruff prüfen"
-  "$(ruff_exe)" check custom_components tests
-  "$(ruff_exe)" format --check custom_components tests
+  local python
+  python="$(test_python)"
+  log "Prüfungen mit $python"
+  "$python" -m ruff check custom_components tests
+  "$python" -m ruff format --check custom_components tests
   log "Tests laufen (das dauert einige Minuten)"
-  "$(python_exe)" -m pytest -q
+  "$python" -m pytest -q
 }
 
 set_version() {
   local version="$1"
   printf '%s\n' "$version" > "$VERSION_FILE"
-  "$(python_exe)" - "$MANIFEST" "$version" <<'PY'
+  "$(test_python)" - "$MANIFEST" "$version" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -116,7 +119,7 @@ latest_beta_build() {
 }
 
 release_notes() {
-  "$(python_exe)" - "$CHANGELOG" "${1:-}" <<'PY'
+  "$(test_python)" - "$CHANGELOG" "${1:-}" <<'PY'
 import sys
 from pathlib import Path
 
