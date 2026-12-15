@@ -296,3 +296,22 @@ def test_clock_button_is_a_config_entity() -> None:
     description = button.BUTTONS[0]
     assert description.entity_category is EntityCategory.CONFIG
     assert entity_tier("button", description.key) == entity_tier("number", "x")
+
+
+async def test_clock_button_appears_once_the_identity_is_known(
+    hass: HomeAssistant,
+) -> None:
+    """A BMS with a clock gets the button; it is part of the configuration."""
+    cell_data, settings, _info = transport_frames()
+    info = bytearray(_device_info_frame(cell_data))
+    info[163] |= 0x10  # the BMS reports a real-time clock
+    info[299] = protocol.checksum(info[:299])
+    entry = await _setup(hass, FakeTransport(cell_data, settings, bytes(info)))
+    coordinator = entry.runtime_data
+    coordinator._handle_device_info(protocol.decode_device_info(bytes(info)))
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}-sync_clock")
+    assert entity_id == "button.battery_sync_clock"
+    state = hass.states.get(entity_id)
+    assert state is not None, "the clock button is not shown"

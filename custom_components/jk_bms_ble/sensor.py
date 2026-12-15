@@ -664,6 +664,8 @@ class JkBmsSettingsSensorDescription(SensorEntityDescription):
     """Describe a sensor backed by the settings or the device info frame."""
 
     value_fn: Callable[[Settings | None, DeviceInfo | None], float | str | None]
+    # True when the value comes from the identification frame only.
+    from_device_info: bool = False
 
 
 def _wire_resistance(index: int) -> JkBmsSettingsSensorDescription:
@@ -767,6 +769,7 @@ SETTINGS_SENSORS: tuple[JkBmsSettingsSensorDescription, ...] = (
         value_fn=lambda settings, info: (
             ("yes" if info.has_clock else "no") if info else None
         ),
+        from_device_info=True,
     ),
     JkBmsSettingsSensorDescription(
         key="device_address",
@@ -958,6 +961,13 @@ class JkBmsSettingsSensor(JkBmsEntity, SensorEntity):
         entry.async_on_unload(
             coordinator.async_add_info_listener(self.async_write_ha_state),
         )
+
+    @property
+    def available(self) -> bool:
+        """A value of the identification frame needs no settings frame."""
+        if self.entity_description.from_device_info:
+            return self.coordinator.device_info is not None
+        return super().available
 
     @property
     def native_value(self) -> float | str | None:

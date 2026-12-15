@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.2
+
+- **Uhr-Button erscheint immer:** das Geräteinfo-Frame (mit der Uhr-Angabe)
+  kommt oft erst nach den Plattformen an. Der Button „Uhrzeit synchronisieren“
+  wird jetzt nachgereicht statt erst beim nächsten Neustart zu erscheinen
+- **Hat Uhr auch ohne Settings-Frame:** der Diagnose-Sensor „Hat Uhr“ wartet
+  nicht mehr auf das Einstellungs-Frame
+
 ## 0.8.1
 
 - **Diagnose-Zuordnung:** Alterungskapazität, Zyklen, SOH und Laufzeit stehen
