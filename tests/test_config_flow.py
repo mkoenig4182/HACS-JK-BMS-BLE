@@ -23,6 +23,8 @@ from custom_components.jk_bms_ble import config_flow
 from custom_components.jk_bms_ble.config_flow import JkBmsConfigFlow, looks_like_jk_bms
 from custom_components.jk_bms_ble.const import (
     CONF_ADAPTER,
+    CONF_ENTITY_GROUPS,
+    CONF_ENTITY_MODE,
     CONF_NAME,
     CONF_PASSWORD,
     DOMAIN,
@@ -203,6 +205,8 @@ async def test_bluetooth_discovery(hass: HomeAssistant) -> None:
         CONF_ADDRESS: format_mac(DISPLAY_ADDRESS),
         CONF_ADAPTER: LOCAL_SOURCE,
         CONF_NAME: "SN0001",
+        CONF_ENTITY_MODE: "default",
+        CONF_ENTITY_GROUPS: [],
     }
     assert result["options"] == {CONF_PASSWORD: PASSWORD}
     assert transport.connected_to == format_mac(DISPLAY_ADDRESS)

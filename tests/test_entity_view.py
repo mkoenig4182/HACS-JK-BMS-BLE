@@ -1,0 +1,241 @@
+"""Tests for the entity view (default/expert) and the entity tiers."""
+
+from __future__ import annotations
+
+import json
+import pathlib
+
+import pytest
+from homeassistant import config_entries
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from test_integration import (
+    ADDRESS,
+    FakeTransport,
+    _device_info_frame,
+    _setup,
+    transport_frames,
+)
+
+import custom_components.jk_bms_ble as jk
+from custom_components.jk_bms_ble import binary_sensor, number, select, sensor, switch
+from custom_components.jk_bms_ble.const import (
+    CONF_ADDRESS,
+    CONF_ENTITY_GROUPS,
+    CONF_ENTITY_MODE,
+    DOMAIN,
+)
+from custom_components.jk_bms_ble.options_flow import JkBmsOptionsFlow
+from custom_components.jk_bms_ble.tiers import (
+    ALL_GROUPS,
+    MODE_DEFAULT,
+    MODE_EXPERT,
+    TIER_CORE,
+    TIER_GROUPS,
+    TIER_STATICS,
+    entity_tier,
+    is_visible,
+)
+from custom_components.jk_bms_ble.view import (
+    async_apply_entity_view,
+    entry_mode,
+    wants_visibility,
+)
+
+PLATFORMS = {
+    "sensor": [item.key for item in sensor.SENSOR_TYPES]
+    + [item.key for item in sensor.SETTINGS_SENSORS]
+    + [item.key for item in sensor.ENERGY_SENSORS]
+    + [sensor.CONNECTION_STATUS_DESCRIPTION.key, sensor.LAST_ERROR_DESCRIPTION.key]
+    + [
+        f"cell_{kind}_{index}"
+        for index in range(1, 33)
+        for kind in ("voltage", "resistance")
+    ]
+    + [f"wire_resistance_{index}" for index in range(1, 33)],
+    "binary_sensor": [item.key for item in binary_sensor.BINARY_SENSORS],
+    "switch": [item.key for item in switch.SWITCHES],
+    "number": [item.key for item in number.NUMBER_TYPES],
+    "select": [item.key for item in select.SELECT_TYPES],
+}
+
+
+def test_every_entity_has_exactly_one_tier() -> None:
+    """No entity slips through without a decision."""
+    for platform, keys in PLATFORMS.items():
+        for key in keys:
+            tier = entity_tier(platform, key)
+            assert tier.tier in (TIER_CORE, TIER_GROUPS, TIER_STATICS), key
+            if tier.tier == TIER_GROUPS:
+                assert tier.group in ALL_GROUPS, key
+
+
+def test_core_list_is_small_and_stable() -> None:
+    """The default view is the agreed set, not the full frame."""
+    core = {
+        key
+        for platform, keys in PLATFORMS.items()
+        for key in keys
+        if entity_tier(platform, key).tier == TIER_CORE
+    }
+    assert "total_voltage" in core
+    assert "cell_voltage_1" in core
+    assert "cell_voltage_8" in core
+    assert "state_of_charge" in core
+    assert "energy_charged" in core
+    assert "charging_mosfet" in core  # switch, not the binary sensor
+    for key in (
+        "cell_voltage_9",
+        "cell_resistance_1",
+        "wire_resistance_1",
+        "link_age",
+        "frame_counter",
+        "temperature_3",
+    ):
+        assert key not in core, key
+
+
+def test_visibility_matrix() -> None:
+    """Core is always visible, groups follow the mode, statics never."""
+    core = entity_tier("sensor", "total_voltage")
+    grouped = entity_tier("sensor", "cell_voltage_12")
+    static = entity_tier("sensor", "frame_counter")
+    assert is_visible(core, MODE_DEFAULT, ())
+    assert is_visible(core, MODE_EXPERT, ())
+    assert not is_visible(grouped, MODE_DEFAULT, ())
+    assert is_visible(grouped, MODE_DEFAULT, ("battery_cells",))
+    assert is_visible(grouped, MODE_EXPERT, ())
+    assert not is_visible(static, MODE_DEFAULT, ())
+    assert not is_visible(static, MODE_EXPERT, ())
+
+
+async def test_default_view_disables_entities(hass: HomeAssistant) -> None:
+    """The entry decides at setup which entities are visible."""
+    cell_data, settings, _info = transport_frames()
+    entry = await _setup(
+        hass, FakeTransport(cell_data, settings, _device_info_frame(cell_data))
+    )
+    registry = er.async_get(hass)
+    by_entry = er.async_entries_for_config_entry(registry, entry.entry_id)
+    assert by_entry
+    for item in by_entry:
+        visible = wants_visibility(entry, item.domain, item.unique_id.split("-", 1)[-1])
+        assert (item.disabled_by is None) is visible, item.entity_id
+
+
+async def test_expert_mode_shows_everything_but_static(hass: HomeAssistant) -> None:
+    """Expert shows every group; the raw values stay hidden."""
+    cell_data, settings, _info = transport_frames()
+    entry = await _setup(
+        hass, FakeTransport(cell_data, settings, _device_info_frame(cell_data))
+    )
+    registry = er.async_get(hass)
+    hass.config_entries.async_update_entry(
+        entry,
+        data={**entry.data, CONF_ENTITY_MODE: MODE_EXPERT, CONF_ENTITY_GROUPS: []},
+    )
+    assert entry_mode(entry) == MODE_EXPERT
+    async_apply_entity_view(hass, entry)
+    for item in er.async_entries_for_config_entry(registry, entry.entry_id):
+        key = item.unique_id.split("-", 1)[-1]
+        tier = entity_tier(item.domain, key)
+        assert (item.disabled_by is None) is (tier.tier != TIER_STATICS), item.entity_id
+
+
+async def test_user_choice_is_kept(hass: HomeAssistant) -> None:
+    """An entity the user enabled by hand stays on in the default view."""
+    cell_data, settings, _info = transport_frames()
+    entry = await _setup(
+        hass, FakeTransport(cell_data, settings, _device_info_frame(cell_data))
+    )
+    registry = er.async_get(hass)
+    target = f"{ADDRESS}-heating_current"
+    entity_id = registry.async_get_entity_id("sensor", DOMAIN, target)
+    registry.async_update_entity(entity_id, disabled_by=None)
+    async_apply_entity_view(hass, entry)
+    assert registry.async_get(entity_id).disabled_by is None
+
+
+async def test_migration_v5_keeps_everything_visible(hass: HomeAssistant) -> None:
+    """Existing installs start in the expert mode instead of losing entities."""
+    entry = config_entries.ConfigEntry(
+        version=5,
+        minor_version=1,
+        domain=DOMAIN,
+        title="Battery",
+        data={CONF_ADDRESS: ADDRESS},
+        source=config_entries.SOURCE_BLUETOOTH,
+        unique_id="C8:47:80:2A:3B:51",
+        discovery_keys={},
+        options={},
+        subentries_data={},
+    )
+    hass.config_entries._entries[entry.entry_id] = entry
+    assert await jk.async_migrate_entry(hass, entry) is True
+    assert entry.version == jk.MIGRATION_VERSION
+    assert entry.data[CONF_ENTITY_MODE] == MODE_EXPERT
+    assert set(entry.data[CONF_ENTITY_GROUPS]) == set(ALL_GROUPS)
+
+
+@pytest.mark.parametrize("lang", ["de", "en"])
+def test_every_entity_has_a_description(lang: str) -> None:
+    """The description of an entity ends up in the registry later."""
+    path = pathlib.Path(f"custom_components/jk_bms_ble/translations/{lang}.json")
+    data = json.loads(path.read_text())["entity"]
+    for platform, keys in PLATFORMS.items():
+        for key in keys:
+            assert data[platform][key].get("description"), f"{lang}.{platform}.{key}"
+
+
+def test_group_names_are_translated() -> None:
+    """Each group in the dialog has a translated name and description."""
+    for lang in ("de", "en"):
+        data = json.loads(
+            pathlib.Path(
+                f"custom_components/jk_bms_ble/translations/{lang}.json"
+            ).read_text()
+        )
+        options = data["selector"]["entity_groups"]["options"]
+        for group in ALL_GROUPS:
+            assert options[group]["name"], f"{lang}.{group}"
+            assert options[group]["description"], f"{lang}.{group}"
+        assert data["selector"]["entity_mode"]["options"]["default"]["name"]
+
+
+async def test_options_flow_stores_the_view(hass: HomeAssistant) -> None:
+    """The options dialog switches the view and keeps the groups."""
+    cell_data, settings, _info = transport_frames()
+    entry = await _setup(
+        hass, FakeTransport(cell_data, settings, _device_info_frame(cell_data))
+    )
+    flow = JkBmsOptionsFlow(entry)
+    flow.hass = hass
+    flow.handler = entry.entry_id
+    result = await flow.async_step_init()
+    assert result["type"] == "form"
+    fields = result["data_schema"].schema
+    keys = [str(key) for key in fields]
+    assert "entity_mode" in keys
+    assert "groups_power" in keys
+    assert "groups_analysis" in keys
+
+    result = await flow.async_step_init(
+        {
+            "mode": "persistent",
+            "interval": 60,
+            "update_interval": 0,
+            "mark_offline": True,
+            "offline_after": 5,
+            "name": "",
+            "entity_mode": MODE_DEFAULT,
+            "groups_power": ["battery_cells"],
+            "groups_status": [],
+            "groups_analysis": [],
+            "groups_config": [],
+        }
+    )
+    assert result["type"] == "create_entry"
+    assert entry.data[CONF_ENTITY_MODE] == MODE_DEFAULT
+    assert entry.data[CONF_ENTITY_GROUPS] == ["battery_cells"]
+    # The view never ends up in the options.
+    assert CONF_ENTITY_MODE not in result["data"]

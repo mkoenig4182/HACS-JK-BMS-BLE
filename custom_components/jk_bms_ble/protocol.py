@@ -270,6 +270,11 @@ class CellData:
     raw: bytes = field(default=b"", repr=False)
 
     @property
+    def cell_type_name(self) -> str:
+        """Return the chemistry of the cells as an option value."""
+        return CELL_TYPES.get(self.cell_type, CELL_TYPE_UNKNOWN)
+
+    @property
     def charging(self) -> bool:
         """Return True while the battery is being charged."""
         return self.current > 0.05
@@ -377,6 +382,16 @@ def _decode_errors(frame: bytes) -> tuple[int, ...]:
     mask = _u32(frame, 166)
     return tuple(bit for bit in range(32) if mask & (1 << bit))
 
+
+# Chemistry of the cells as reported by the app.
+CELL_TYPE_UNKNOWN: Final = "unknown"
+CELL_TYPES: Final[dict[int, str]] = {
+    0: "lto",
+    1: "lipo",
+    2: "liion",
+    3: "lifepo4",
+    4: "titanate",
+}
 
 ALARM_BITS: Final[dict[int, str]] = {
     0: "wire_resistance",

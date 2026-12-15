@@ -495,9 +495,11 @@ SENSOR_TYPES: tuple[JkBmsSensorDescription, ...] = (
     JkBmsSensorDescription(
         key="cell_type",
         translation_key="cell_type",
+        device_class=SensorDeviceClass.ENUM,
+        options=["lto", "lipo", "liion", "lifepo4", "titanate", "unknown"],
         icon="mdi:battery",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda data: data.cell_type,
+        value_fn=lambda data: data.cell_type_name,
     ),
     JkBmsSensorDescription(
         key="frame_counter",

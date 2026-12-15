@@ -16,14 +16,21 @@ from homeassistant.helpers.device_registry import (
     format_mac,
 )
 
-from .const import CONF_NAME, DOMAIN
+from .const import (
+    CONF_ENTITY_GROUPS,
+    CONF_ENTITY_MODE,
+    CONF_NAME,
+    DOMAIN,
+)
 from .coordinator import JkBmsConfigEntry, JkBmsCoordinator
 from .naming import async_rename_entities
+from .tiers import ALL_GROUPS, MODE_EXPERT
+from .view import async_apply_entity_view, async_describe_entities
 
 _LOGGER = logging.getLogger(__name__)
 
 # Version of the config entry layout (and of the entity cleanup).
-MIGRATION_VERSION = 5
+MIGRATION_VERSION = 6
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -49,7 +56,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: JkBmsConfigEntry) -> boo
     )
     await coordinator.async_start()
     _async_update_device(hass, entry, coordinator)
+    # Hide the entities that are not part of the selected view *before* they
+    # are set up: Home Assistant then never creates their state.
+    async_apply_entity_view(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    # Entities created in this run (new cells, first setup) follow the view.
+    async_apply_entity_view(hass, entry)
+    async_describe_entities(hass, entry.entry_id)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     # Renaming the device (pencil icon) renames the entry and its entities.
     entry.async_on_unload(
@@ -169,7 +182,19 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # 0.7.0 created new entities from the German display name; restore the
         # English base ids (existing legacy ids already match the target).
         async_rename_entities(hass, entry.entry_id, entry.title)
-        hass.config_entries.async_update_entry(entry, version=MIGRATION_VERSION)
+        hass.config_entries.async_update_entry(entry, version=5)
+    if entry.version == 5:
+        # Existing installs keep everything they have: the expert mode shows
+        # every group. The default view is a choice of the user.
+        hass.config_entries.async_update_entry(
+            entry,
+            version=MIGRATION_VERSION,
+            data={
+                **entry.data,
+                CONF_ENTITY_MODE: MODE_EXPERT,
+                CONF_ENTITY_GROUPS: list(ALL_GROUPS),
+            },
+        )
     return True
 
 

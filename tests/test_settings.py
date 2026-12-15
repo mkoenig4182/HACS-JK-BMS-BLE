@@ -269,7 +269,7 @@ async def test_migration_removes_old_capacity_sensor(hass: HomeAssistant) -> Non
         disabled_by=er.RegistryEntryDisabler.USER,
     )
     assert await async_migrate_entry(hass, entry) is True
-    assert entry.version == 5
+    assert entry.version == 6
     assert (
         registry.async_get_entity_id(
             "sensor", DOMAIN, f"{ADDRESS}-nominal_capacity_settings"
@@ -326,7 +326,7 @@ async def test_migration_v4_renames_localized_entity_ids(hass: HomeAssistant) ->
     )
     assert old.entity_id == "sensor.battery_verbindungsstatus"
     assert await async_migrate_entry(hass, entry) is True
-    assert entry.version == 5
+    assert entry.version == 6
     assert (
         registry.async_get_entity_id("sensor", DOMAIN, f"{ADDRESS}-connection_status")
         == "sensor.battery_connection_status"
@@ -335,5 +335,5 @@ async def test_migration_v4_renames_localized_entity_ids(hass: HomeAssistant) ->
 
 def test_config_flow_version_matches_migration_version() -> None:
     """Home Assistant only calls the migration handler on a version mismatch."""
-    assert JkBmsConfigFlow.VERSION == jk.MIGRATION_VERSION
+    assert JkBmsConfigFlow.VERSION == jk.MIGRATION_VERSION == 6
     assert OBJECT_ID_BASES["connection_status"] == "Connection status"

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.8.0
+
+- **Entitätenansicht (neu):** *Standard* zeigt nur die wichtigen Messwerte,
+  Status- und Statistikwerte (Spannung, Zellen 1–8, Leistung, Ladezustand,
+  Ladung, Zyklen, MOS-Temperatur, Strom, Balancing, Energiezähler, Zellspannung
+  min/max/median/Ø/Delta, Laufzeit, SOH, die drei MOS-Schalter und die
+  Kern-Binärsensoren). *Experte* zeigt zusätzlich Statistik, Geräteinfos,
+  Diagnose und alle Einstellungen des BMS
+- **Auswahl bei Einrichtung und später:** der Setup-Dialog und *Konfigurieren*
+  bieten Modus und zusätzliche Gruppen (Leistungssensoren, Statussensoren,
+  Statistik/Diagnose, Konfiguration). Ausgeblendete Entitäten werden nur
+  deaktiviert, nicht entfernt und bleiben unter „Ausgeblendete Entitäten“
+  aktivierbar; selbst deaktivierte Entitäten bleiben deaktiviert
+- **Konfigurations-Entitäten** (Number, Select, weitere Schalter) erscheinen nur
+  im Expertenmodus, lassen sich dort aber weiterhin frei setzen
+- **Zelltyp als Text:** `lto` / `lipo` / `liion` / `lifepo4` / `titanate` /
+  `unknown` statt einer Zahl (der alte Zahlensensor entfällt)
+- **Beschreibungen:** jede Entität hat einen Beschreibungstext (Deutsch und
+  Englisch), der im Entitäten-Register und in der Detailansicht erscheint
+- **Migration 6:** bestehende Installationen starten im Expertenmodus, damit
+  beim Update nichts verschwindet; danach ist der Modus umstellbar
+
 ## 0.7.2
 
 - **Migrationen 4 und 5 laufen jetzt wirklich:** `JkBmsConfigFlow.VERSION` stand

@@ -44,8 +44,11 @@ from .bt import (
 )
 from .const import (
     CONF_ADAPTER,
+    CONF_ENTITY_GROUPS,
+    CONF_ENTITY_MODE,
     CONF_NAME,
     CONF_PASSWORD,
+    DEFAULT_ENTITY_MODE,
     DOMAIN,
     HANDSHAKE_TIMEOUT,
     JK_MANUFACTURER_ID,
@@ -55,7 +58,20 @@ from .const import (
 )
 from .options_flow import JkBmsOptionsFlow
 from .protocol import DeviceInfo
+from .tiers import (
+    MODE_DEFAULT,
+    MODE_EXPERT,
+    SECTION_POWER,
+    SECTION_STATUS,
+    groups_for_section,
+)
 from .transport import ProbeTransport
+from .view_flow import (
+    group_selector,
+    selected_groups,
+    submitted_mode,
+    view_selector,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -104,7 +120,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle discovery and the manual setup."""
 
     # Must match MIGRATION_VERSION, otherwise Home Assistant skips migrations.
-    VERSION = 5
+    VERSION = 6
 
     def __init__(self) -> None:
         """Initialize the flow."""
@@ -112,6 +128,8 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         self._adapter: str | None = None
         self._password: str = ""
         self._name: str = ""
+        self._entity_mode: str = DEFAULT_ENTITY_MODE
+        self._entity_groups: list[str] = []
         self._advertised_name: str | None = None
         self._device_info: DeviceInfo | None = None
         self._probe_error: str | None = None
@@ -145,6 +163,11 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     def async_on_form_change(self, field: str, value: Any) -> None:
         """Store stream updates of the dialog (new HA frontend)."""
+        if field == CONF_ENTITY_MODE:
+            # The group lists follow the mode, the dialog is shown again.
+            if value in (MODE_DEFAULT, MODE_EXPERT) and value != self._entity_mode:
+                self._entity_mode = str(value)
+            return
         if field != CONF_PASSWORD:
             return
         password = str(value or "").strip()
@@ -175,6 +198,8 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             self._adapter = self._discovered_source or self._adapter
             self._password = ""
             self._name = self._default_name()
+            self._entity_mode = DEFAULT_ENTITY_MODE
+            self._entity_groups = []
         return await self._async_confirm(
             "bluetooth_confirm", user_input, offer_adapter=False
         )
@@ -189,6 +214,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         """Validate the password, connect and show the dialog again if it fails."""
         errors: dict[str, str] = {}
         if user_input is not None:
+            self._async_read_view(user_input)
             password = str(user_input.get(CONF_PASSWORD) or "").strip()
             if password and not password.isdigit():
                 errors["base"] = "invalid_password"
@@ -260,6 +286,7 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             self._attempts += 1
+            self._async_read_view(user_input)
             address = format_mac(str(user_input.get(CONF_ADDRESS) or "").strip())
             password = str(user_input.get(CONF_PASSWORD) or "").strip()
             self._name = str(user_input.get(CONF_NAME) or "").strip()
@@ -351,6 +378,15 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             self._adapter = info.source
 
     @callback
+    def _async_read_view(self, user_input: dict[str, Any]) -> None:
+        """Remember the view mode and the groups of the form."""
+        if (mode := submitted_mode(user_input)) is not None:
+            self._entity_mode = mode
+        self._entity_groups = selected_groups(
+            user_input, (SECTION_POWER, SECTION_STATUS), current=self._entity_groups
+        )
+
+    @callback
     def async_set_password(self, password: str) -> None:
         """Remember the password the user entered in the form."""
         self._password = password.strip()
@@ -412,7 +448,28 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
             schema[probatio.Optional(CONF_PASSWORD)] = TextSelector(
                 TextSelectorConfig(type=TextSelectorType.PASSWORD)
             )
+        schema[probatio.Required(CONF_ENTITY_MODE, default=self._entity_mode)] = (
+            view_selector()
+        )
+        # The default view can be extended by a few groups right away; the
+        # expert mode shows them all and needs no list here.
+        if self._entity_mode == DEFAULT_ENTITY_MODE:
+            schema[
+                probatio.Optional(
+                    f"groups_{SECTION_POWER}", default=self._groups_of(SECTION_POWER)
+                )
+            ] = group_selector(SECTION_POWER)
+            schema[
+                probatio.Optional(
+                    f"groups_{SECTION_STATUS}", default=self._groups_of(SECTION_STATUS)
+                )
+            ] = group_selector(SECTION_STATUS)
         return probatio.Schema(schema)
+
+    def _groups_of(self, section: str) -> list[str]:
+        """Return the selected groups of one section."""
+        allowed = groups_for_section(section)
+        return [group for group in self._entity_groups if group in allowed]
 
     def _async_collect_devices(self) -> bool:
         """Collect the BMS units that are in reach (connectable or not).
@@ -506,12 +563,14 @@ class JkBmsConfigFlow(ConfigFlow, domain=DOMAIN):
     def _async_create_entry(self) -> ConfigFlowResult:
         """Create the entry with address and adapter, password as option."""
         assert self._address is not None
-        data = {CONF_ADDRESS: self._address}
+        data: dict[str, Any] = {CONF_ADDRESS: self._address}
         if self._adapter:
             data[CONF_ADAPTER] = self._adapter
         name = self._name or self._title()
         if name:
             data[CONF_NAME] = name
+        data[CONF_ENTITY_MODE] = self._entity_mode
+        data[CONF_ENTITY_GROUPS] = list(self._entity_groups)
         return self.async_create_entry(
             title=name or self._title(),
             data=data,

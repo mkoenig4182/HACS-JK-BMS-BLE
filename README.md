@@ -70,6 +70,24 @@ Der Verbindungsaufbau ist selbstheilend: bleibt der Datenstrom aus (typisch bei
 JK-Firmware nach einigen Stunden), fordert die Integration neue Frames an und
 baut nach 90 s ohne Daten die Verbindung neu auf.
 
+## Entitätenansicht (Standard / Experte)
+
+Beim Einrichten und unter **Konfigurieren** wird zwischen **Standard** und
+**Experte** gewählt:
+
+- **Standard:** Gesamtspannung, Zellen 1–8, Leistung, Lade-/Entladeleistung,
+  Ladezustand, Ladung, Ladezyklen, MOS-Temperatur, Strom, Balancing-Status,
+  Gerätename, Energiezähler, Laufzeit, SOH sowie Zellspannung
+  min/max/median/Ø/Delta und die Kern-Binärsensoren.
+- **Experte:** zusätzlich Statistik, Geräteinfos, Diagnose (inkl.
+  Verbindungsstatus, Alarme, Countdowns) und **alle Einstellungen**.
+
+Alle anderen Entitäten sind nur **deaktiviert**, nie entfernt: sie stehen unter
+*Einstellungen → Entitäten → Ausgeblendete* und lassen sich jederzeit von Hand
+aktivieren. Selbst deaktivierte Entitäten bleiben deaktiviert. Zusätzliche
+Gruppen (z. B. „Zellen 9–32“ oder „Kabelwiderstände“) können schon in der
+Standardansicht dazugewählt werden.
+
 ## Entitäten
 
 Die Integration bildet die Werte des JK02_32S-Frames vollständig ab:

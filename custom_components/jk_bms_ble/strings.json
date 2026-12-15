@@ -8,7 +8,9 @@
           "name": "Name",
           "address": "Device",
           "adapter": "Bluetooth adapter",
-          "password": "Settings password (optional, PIN)"
+          "password": "Settings password (optional, PIN)",
+          "entity_mode": "Entity view",
+          "entity_groups": "Additional groups"
         }
       },
       "bluetooth_confirm": {
@@ -16,7 +18,9 @@
         "description": "Set up **{name}** ({address})?\n\nModel: {model}\nHardware: {hw_version}\nFirmware: {sw_version}\nSerial: {serial_number}\n\nThe Bluetooth adapter is chosen automatically. The name is used for the device and the entity ids; leave it empty for the serial number.",
         "data": {
           "name": "Name",
-          "password": "Settings password (optional, PIN)"
+          "password": "Settings password (optional, PIN)",
+          "entity_mode": "Entity view",
+          "entity_groups": "Additional groups"
         }
       }
     },
@@ -39,13 +43,19 @@
     "step": {
       "init": {
         "title": "Connection and name",
-        "description": "**Permanent connection**: live data, but the JK app cannot connect while Home Assistant is connected.\n\n**Interval**: Home Assistant connects, reads one frame and disconnects. The JK app stays usable.\n\n**Settings password**: Only needed if the JK app asks for a password (factory setting 123456). It is sent to the BMS before write operations.\n\n**Name**: renames the device and its entity ids (`sensor.&lt;name&gt;_&lt;measurement&gt;`).\n\n**Update every**: how often the measurements reach Home Assistant. The BMS sends about one frame per second, so 0 fills the recorder with one entry per second. 30 or 60 keeps the history small; the switches and the password still answer at once.",
+        "description": "**Permanent connection**: live data, but the JK app cannot connect while Home Assistant is connected.\n\n**Interval**: Home Assistant connects, reads one frame and disconnects. The JK app stays usable.\n\n**Settings password**: Only needed if the JK app asks for a password (factory setting 123456). It is sent to the BMS before write operations.\n\n**Name**: renames the device and its entity ids (`sensor.&lt;name&gt;_&lt;measurement&gt;`).\n\n**Update every**: how often the measurements reach Home Assistant. The BMS sends about one frame per second, so 0 fills the recorder with one entry per second. 30 or 60 keeps the history small; the switches and the password still answer at once.\n\n**Entity view**: *Default* shows the usual measurements, status sensors and statistics. *Expert* adds statistics, device information, diagnostics and all settings of the BMS. The additional groups only extend the default view; an entity you switched off by hand stays off.",
         "data": {
           "mode": "Mode",
           "interval": "Interval (interval mode only)",
           "password": "Settings password (PIN)",
           "name": "Name (device and entity ids)",
-          "update_interval": "Update every (seconds, 0 = every message)"
+          "update_interval": "Update every (seconds, 0 = every message)",
+          "entity_mode": "Entity view",
+          "entity_groups_title": "Additional groups (default view)",
+          "groups_power": "Power sensors",
+          "groups_status": "Status sensors",
+          "groups_analysis": "Statistics and diagnostics",
+          "groups_config": "Configuration"
         }
       }
     },
@@ -56,64 +66,84 @@
   "entity": {
     "sensor": {
       "total_voltage": {
-        "name": "Voltage"
+        "name": "Voltage",
+        "description": "Voltage of the whole battery pack."
       },
       "current": {
-        "name": "Current"
+        "name": "Current",
+        "description": "Battery current: positive while charging, negative while discharging."
       },
       "power": {
-        "name": "Power"
+        "name": "Power",
+        "description": "Power of the battery: positive while charging, negative while discharging."
       },
       "charging_power": {
-        "name": "Charging power"
+        "name": "Charging power",
+        "description": "Power that flows into the battery (0 while discharging)."
       },
       "discharging_power": {
-        "name": "Discharging power"
+        "name": "Discharging power",
+        "description": "Power that flows out of the battery (0 while charging)."
       },
       "state_of_charge": {
-        "name": "Soc"
+        "name": "Soc",
+        "description": "State of charge estimated by the BMS (0–100 %)."
       },
       "state_of_health": {
-        "name": "Soh"
+        "name": "Soh",
+        "description": "State of health of the battery compared to its nominal capacity."
       },
       "capacity_remaining": {
-        "name": "Charge"
+        "name": "Charge",
+        "description": "Charge that is currently stored in the battery."
       },
       "capacity_nominal": {
-        "name": "Nominal capacity"
+        "name": "Nominal capacity",
+        "description": "Nominal capacity reported by the BMS."
       },
       "cycle_count": {
-        "name": "Num_cycles"
+        "name": "Num_cycles",
+        "description": "Number of complete charge and discharge cycles."
       },
       "total_charging_cycle_capacity": {
-        "name": "Total_charge_throughput"
+        "name": "Total_charge_throughput",
+        "description": "Charge that passed through the battery since the first use."
       },
       "total_runtime": {
-        "name": "Uptime"
+        "name": "Uptime",
+        "description": "Time since the BMS was first switched on."
       },
       "average_cell_voltage": {
-        "name": "Cell Volt average"
+        "name": "Cell Volt average",
+        "description": "Average voltage of all cells."
       },
       "delta_cell_voltage": {
-        "name": "Cell Volt delta"
+        "name": "Cell Volt delta",
+        "description": "Difference between the highest and the lowest cell (balance quality)."
       },
       "max_voltage_cell": {
-        "name": "Cell Index max"
+        "name": "Cell Index max",
+        "description": "Number of the cell with the highest voltage."
       },
       "min_voltage_cell": {
-        "name": "Cell Index min"
+        "name": "Cell Index min",
+        "description": "Number of the cell with the lowest voltage."
       },
       "mosfet_temperature": {
-        "name": "Mos_temperature"
+        "name": "Mos_temperature",
+        "description": "Temperature of the MOSFET switches that connect the battery."
       },
       "temperature_1": {
-        "name": "Cell Temperature 1"
+        "name": "Cell Temperature 1",
+        "description": "Temperature of the first cell sensor."
       },
       "temperature_2": {
-        "name": "Cell Temperature 2"
+        "name": "Cell Temperature 2",
+        "description": "Temperature of the second cell sensor."
       },
       "balance_current": {
-        "name": "Balance_current"
+        "name": "Balance_current",
+        "description": "Current the balancer uses to equalise the cells."
       },
       "balancer_status": {
         "name": "Balancer status",
@@ -121,673 +151,974 @@
           "0": "Off",
           "1": "Charging balance",
           "2": "Discharging balance"
-        }
+        },
+        "description": "Status code of the active balancer."
       },
       "faults": {
-        "name": "Active alarms"
+        "name": "Active alarms",
+        "description": "Number of active alarms of the BMS (0 = no alarm)."
       },
       "device_model": {
-        "name": "Model"
+        "name": "Model",
+        "description": "Model reported by the BMS."
       },
       "manufacturing_date": {
-        "name": "Manufacturing date"
+        "name": "Manufacturing date",
+        "description": "Manufacturing date stored in the BMS."
       },
       "cell_voltage_1": {
-        "name": "Cell Volt 1"
+        "name": "Cell Volt 1",
+        "description": "Voltage of this cell."
       },
       "cell_voltage_2": {
-        "name": "Cell Volt 2"
+        "name": "Cell Volt 2",
+        "description": "Voltage of this cell."
       },
       "cell_voltage_3": {
-        "name": "Cell Volt 3"
+        "name": "Cell Volt 3",
+        "description": "Voltage of this cell."
       },
       "cell_voltage_4": {
-        "name": "Cell Volt 4"
+        "name": "Cell Volt 4",
+        "description": "Voltage of this cell."
       },
       "cell_voltage_5": {
-        "name": "Cell Volt 5"
+        "name": "Cell Volt 5",
+        "description": "Voltage of this cell."
       },
       "cell_voltage_6": {
-        "name": "Cell Volt 6"
+        "name": "Cell Volt 6",
+        "description": "Voltage of this cell."
       },
       "cell_voltage_7": {
-        "name": "Cell Volt 7"
+        "name": "Cell Volt 7",
+        "description": "Voltage of this cell."
       },
       "cell_voltage_8": {
-        "name": "Cell Volt 8"
+        "name": "Cell Volt 8",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_1": {
-        "name": "Cell Resistance 1"
+        "name": "Cell Resistance 1",
+        "description": "Internal resistance of this cell."
       },
       "cell_resistance_2": {
-        "name": "Cell Resistance 2"
+        "name": "Cell Resistance 2",
+        "description": "Internal resistance of this cell."
       },
       "cell_resistance_3": {
-        "name": "Cell Resistance 3"
+        "name": "Cell Resistance 3",
+        "description": "Internal resistance of this cell."
       },
       "cell_resistance_4": {
-        "name": "Cell Resistance 4"
+        "name": "Cell Resistance 4",
+        "description": "Internal resistance of this cell."
       },
       "cell_resistance_5": {
-        "name": "Cell Resistance 5"
+        "name": "Cell Resistance 5",
+        "description": "Internal resistance of this cell."
       },
       "cell_resistance_6": {
-        "name": "Cell Resistance 6"
+        "name": "Cell Resistance 6",
+        "description": "Internal resistance of this cell."
       },
       "cell_resistance_7": {
-        "name": "Cell Resistance 7"
+        "name": "Cell Resistance 7",
+        "description": "Internal resistance of this cell."
       },
       "cell_resistance_8": {
-        "name": "Cell Resistance 8"
+        "name": "Cell Resistance 8",
+        "description": "Internal resistance of this cell."
       },
       "nominal_capacity": {
-        "name": "Capacity"
+        "name": "Capacity",
+        "description": "Nominal capacity reported by the BMS."
       },
       "aged_capacity": {
-        "name": "Aged_capacity"
+        "name": "Aged_capacity",
+        "description": "Effective capacity (nominal capacity times state of health)."
       },
       "cell_voltage_min": {
-        "name": "Cell Volt min"
+        "name": "Cell Volt min",
+        "description": "Voltage of the cell with the lowest voltage."
       },
       "cell_voltage_max": {
-        "name": "Cell Volt max"
+        "name": "Cell Volt max",
+        "description": "Voltage of the cell with the highest voltage."
       },
       "cell_voltage_median": {
-        "name": "Cell Volt median"
+        "name": "Cell Volt median",
+        "description": "Median of all cell voltages."
       },
       "link_connects": {
-        "name": "Link connects"
+        "name": "Link connects",
+        "description": "Number of connections the integration built to the BMS."
       },
       "link_age": {
-        "name": "Link age"
+        "name": "Link age",
+        "description": "Time since the current connection was established."
       },
       "num_samples": {
-        "name": "Num_samples"
+        "name": "Num_samples",
+        "description": "Number of measurement frames the integration received."
       },
       "cell_voltage_9": {
-        "name": "Cell Volt 9"
+        "name": "Cell Volt 9",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_9": {
-        "name": "Cell Resistance 9"
+        "name": "Cell Resistance 9",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_10": {
-        "name": "Cell Volt 10"
+        "name": "Cell Volt 10",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_10": {
-        "name": "Cell Resistance 10"
+        "name": "Cell Resistance 10",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_11": {
-        "name": "Cell Volt 11"
+        "name": "Cell Volt 11",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_11": {
-        "name": "Cell Resistance 11"
+        "name": "Cell Resistance 11",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_12": {
-        "name": "Cell Volt 12"
+        "name": "Cell Volt 12",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_12": {
-        "name": "Cell Resistance 12"
+        "name": "Cell Resistance 12",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_13": {
-        "name": "Cell Volt 13"
+        "name": "Cell Volt 13",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_13": {
-        "name": "Cell Resistance 13"
+        "name": "Cell Resistance 13",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_14": {
-        "name": "Cell Volt 14"
+        "name": "Cell Volt 14",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_14": {
-        "name": "Cell Resistance 14"
+        "name": "Cell Resistance 14",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_15": {
-        "name": "Cell Volt 15"
+        "name": "Cell Volt 15",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_15": {
-        "name": "Cell Resistance 15"
+        "name": "Cell Resistance 15",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_16": {
-        "name": "Cell Volt 16"
+        "name": "Cell Volt 16",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_16": {
-        "name": "Cell Resistance 16"
+        "name": "Cell Resistance 16",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_17": {
-        "name": "Cell Volt 17"
+        "name": "Cell Volt 17",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_17": {
-        "name": "Cell Resistance 17"
+        "name": "Cell Resistance 17",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_18": {
-        "name": "Cell Volt 18"
+        "name": "Cell Volt 18",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_18": {
-        "name": "Cell Resistance 18"
+        "name": "Cell Resistance 18",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_19": {
-        "name": "Cell Volt 19"
+        "name": "Cell Volt 19",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_19": {
-        "name": "Cell Resistance 19"
+        "name": "Cell Resistance 19",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_20": {
-        "name": "Cell Volt 20"
+        "name": "Cell Volt 20",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_20": {
-        "name": "Cell Resistance 20"
+        "name": "Cell Resistance 20",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_21": {
-        "name": "Cell Volt 21"
+        "name": "Cell Volt 21",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_21": {
-        "name": "Cell Resistance 21"
+        "name": "Cell Resistance 21",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_22": {
-        "name": "Cell Volt 22"
+        "name": "Cell Volt 22",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_22": {
-        "name": "Cell Resistance 22"
+        "name": "Cell Resistance 22",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_23": {
-        "name": "Cell Volt 23"
+        "name": "Cell Volt 23",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_23": {
-        "name": "Cell Resistance 23"
+        "name": "Cell Resistance 23",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_24": {
-        "name": "Cell Volt 24"
+        "name": "Cell Volt 24",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_24": {
-        "name": "Cell Resistance 24"
+        "name": "Cell Resistance 24",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_25": {
-        "name": "Cell Volt 25"
+        "name": "Cell Volt 25",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_25": {
-        "name": "Cell Resistance 25"
+        "name": "Cell Resistance 25",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_26": {
-        "name": "Cell Volt 26"
+        "name": "Cell Volt 26",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_26": {
-        "name": "Cell Resistance 26"
+        "name": "Cell Resistance 26",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_27": {
-        "name": "Cell Volt 27"
+        "name": "Cell Volt 27",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_27": {
-        "name": "Cell Resistance 27"
+        "name": "Cell Resistance 27",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_28": {
-        "name": "Cell Volt 28"
+        "name": "Cell Volt 28",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_28": {
-        "name": "Cell Resistance 28"
+        "name": "Cell Resistance 28",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_29": {
-        "name": "Cell Volt 29"
+        "name": "Cell Volt 29",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_29": {
-        "name": "Cell Resistance 29"
+        "name": "Cell Resistance 29",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_30": {
-        "name": "Cell Volt 30"
+        "name": "Cell Volt 30",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_30": {
-        "name": "Cell Resistance 30"
+        "name": "Cell Resistance 30",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_31": {
-        "name": "Cell Volt 31"
+        "name": "Cell Volt 31",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_31": {
-        "name": "Cell Resistance 31"
+        "name": "Cell Resistance 31",
+        "description": "Internal resistance of this cell."
       },
       "cell_voltage_32": {
-        "name": "Cell Volt 32"
+        "name": "Cell Volt 32",
+        "description": "Voltage of this cell."
       },
       "cell_resistance_32": {
-        "name": "Cell Resistance 32"
+        "name": "Cell Resistance 32",
+        "description": "Internal resistance of this cell."
       },
       "energy_charged": {
-        "name": "Energy charged"
+        "name": "Energy charged",
+        "description": "Energy integrated from the charging power since the integration was set up."
       },
       "energy_discharged": {
-        "name": "Energy discharged"
+        "name": "Energy discharged",
+        "description": "Energy integrated from the discharging power since the integration was set up."
       },
       "fault_names": {
-        "name": "Active fault names"
+        "name": "Active fault names",
+        "description": "Names of the active alarms of the BMS."
       },
       "temperature_3": {
-        "name": "Cell Temperature 3"
+        "name": "Cell Temperature 3",
+        "description": "Temperature of the third cell sensor (when present)."
       },
       "temperature_4": {
-        "name": "Cell Temperature 4"
+        "name": "Cell Temperature 4",
+        "description": "Temperature of the fourth cell sensor (when present)."
       },
       "temperature_5": {
-        "name": "Cell Temperature 5"
+        "name": "Cell Temperature 5",
+        "description": "Temperature of the fifth cell sensor (when present)."
       },
       "heating_current": {
-        "name": "Heating current"
+        "name": "Heating current",
+        "description": "Current that flows into the battery heater."
       },
       "device_time": {
-        "name": "Device time"
+        "name": "Device time",
+        "description": "Clock of the BMS."
       },
       "enabled_cells_mask": {
-        "name": "Enabled cells mask"
+        "name": "Enabled cells mask",
+        "description": "Bit mask of the cells the BMS monitors."
       },
       "temperature_sensor_presence": {
-        "name": "Temperature sensor presence"
+        "name": "Temperature sensor presence",
+        "description": "Bit mask of the temperature sensors the BMS detects."
       },
       "wire_resistance_warning": {
-        "name": "Wire resistance warning"
+        "name": "Wire resistance warning",
+        "description": "Reports a warning about the resistance of a cell cable."
       },
       "user_alarm": {
-        "name": "User alarm"
+        "name": "User alarm",
+        "description": "User alarm 1 of the BMS."
       },
       "user_alarm_2": {
-        "name": "User alarm 2"
+        "name": "User alarm 2",
+        "description": "User alarm 2 of the BMS."
       },
       "switch_status_mask": {
-        "name": "Switch status mask"
+        "name": "Switch status mask",
+        "description": "Bit mask of all switch states of the BMS."
       },
       "discharge_current_correction": {
-        "name": "Discharge current correction"
+        "name": "Discharge current correction",
+        "description": "Correction value the BMS applies to the measuring current."
       },
       "charge_current_sensor_voltage": {
-        "name": "Charge current sensor voltage"
+        "name": "Charge current sensor voltage",
+        "description": "Raw voltage of the charge current sensor."
       },
       "discharge_current_sensor_voltage": {
-        "name": "Discharge current sensor voltage"
+        "name": "Discharge current sensor voltage",
+        "description": "Raw voltage of the discharge current sensor."
       },
       "battery_voltage_correction": {
-        "name": "Battery voltage correction"
+        "name": "Battery voltage correction",
+        "description": "Correction value the BMS applies to the battery voltage."
       },
       "battery_voltage_raw": {
-        "name": "Battery voltage raw"
+        "name": "Battery voltage raw",
+        "description": "Uncorrected battery voltage of the measurement circuit."
       },
       "detail_log_count": {
-        "name": "Detail log count"
+        "name": "Detail log count",
+        "description": "Number of detailed logs stored in the BMS."
       },
       "charge_status_time": {
-        "name": "Charge status time"
+        "name": "Charge status time",
+        "description": "Time the BMS spent in the current charge state."
       },
       "charge_status": {
-        "name": "Charge status"
+        "name": "Charge status",
+        "description": "Charge state code of the BMS."
       },
       "cell_type": {
-        "name": "Cell type"
+        "name": "Cell type",
+        "description": "Chemistry of the cells as configured in the BMS.",
+        "state": {
+          "lto": "LTO",
+          "lipo": "LiPo",
+          "liion": "Li-ion",
+          "lifepo4": "LiFePO4",
+          "titanate": "Titanate",
+          "unknown": "Unknown"
+        }
       },
       "frame_counter": {
-        "name": "Frame counter"
+        "name": "Frame counter",
+        "description": "Counter of the measurement frames the BMS sends."
       },
       "smart_sleep_countdown": {
-        "name": "Smart sleep countdown"
+        "name": "Smart sleep countdown",
+        "description": "Remaining time until the BMS enters smart sleep."
       },
       "emergency_time_countdown": {
-        "name": "Emergency time countdown"
+        "name": "Emergency time countdown",
+        "description": "Remaining time of the emergency function of the BMS."
       },
       "discharge_ocp_recovery_countdown": {
-        "name": "Discharge OCP recovery countdown"
+        "name": "Discharge OCP recovery countdown",
+        "description": "Remaining time until the discharge overcurrent protection is cleared."
       },
       "discharge_scp_recovery_countdown": {
-        "name": "Discharge SCP recovery countdown"
+        "name": "Discharge SCP recovery countdown",
+        "description": "Remaining time until the discharge short circuit protection is cleared."
       },
       "charge_ocp_recovery_countdown": {
-        "name": "Charge OCP recovery countdown"
+        "name": "Charge OCP recovery countdown",
+        "description": "Remaining time until the charge overcurrent protection is cleared."
       },
       "charge_scp_recovery_countdown": {
-        "name": "Charge SCP recovery countdown"
+        "name": "Charge SCP recovery countdown",
+        "description": "Remaining time until the charge short circuit protection is cleared."
       },
       "cell_uvp_recovery_countdown": {
-        "name": "Cell UVP recovery countdown"
+        "name": "Cell UVP recovery countdown",
+        "description": "Remaining time until the undervoltage protection is cleared."
       },
       "cell_ovp_recovery_countdown": {
-        "name": "Cell OVP recovery countdown"
+        "name": "Cell OVP recovery countdown",
+        "description": "Remaining time until the overvoltage protection is cleared."
       },
       "device_name": {
-        "name": "Device name"
+        "name": "Device name",
+        "description": "Name stored in the BMS."
       },
       "device_hardware_version": {
-        "name": "Hardware version"
+        "name": "Hardware version",
+        "description": "Hardware version of the BMS."
       },
       "device_software_version": {
-        "name": "Software version"
+        "name": "Software version",
+        "description": "Firmware version of the BMS."
       },
       "device_serial_number": {
-        "name": "Serial number"
+        "name": "Serial number",
+        "description": "Serial number of the BMS."
       },
       "device_power_on_count": {
-        "name": "Power on count"
+        "name": "Power on count",
+        "description": "Number of times the BMS was switched on."
       },
       "device_user_data": {
-        "name": "User data"
+        "name": "User data",
+        "description": "User data field 1 of the BMS."
       },
       "device_user_data_2": {
-        "name": "User data 2"
+        "name": "User data 2",
+        "description": "User data field 2 of the BMS."
       },
       "device_supported_commands": {
-        "name": "Supported commands"
+        "name": "Supported commands",
+        "description": "Bit mask of the settings the firmware supports."
       },
       "device_has_clock": {
-        "name": "Has clock"
+        "name": "Has clock",
+        "description": "Reports whether the BMS has a real time clock."
       },
       "device_address": {
-        "name": "Device address"
+        "name": "Device address",
+        "description": "Address of the BMS on its internal bus."
       },
       "settings_controls": {
-        "name": "Control flags"
+        "name": "Control flags",
+        "description": "Bit mask of the control switches of the BMS."
       },
       "data_field_enable_control": {
-        "name": "Data field enable control"
+        "name": "Data field enable control",
+        "description": "Bit mask that tells which data fields the BMS sends."
       },
       "connection_status": {
         "name": "Connection status",
         "state": {
           "online": "Online",
           "offline": "Offline"
-        }
+        },
+        "description": "Reports whether the BMS currently delivers data."
       },
       "last_error": {
-        "name": "Last error"
+        "name": "Last error",
+        "description": "Last connection problem of the integration."
       },
       "wire_resistance_1": {
-        "name": "Wire Resistance 1"
+        "name": "Wire Resistance 1",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_2": {
-        "name": "Wire Resistance 2"
+        "name": "Wire Resistance 2",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_3": {
-        "name": "Wire Resistance 3"
+        "name": "Wire Resistance 3",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_4": {
-        "name": "Wire Resistance 4"
+        "name": "Wire Resistance 4",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_5": {
-        "name": "Wire Resistance 5"
+        "name": "Wire Resistance 5",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_6": {
-        "name": "Wire Resistance 6"
+        "name": "Wire Resistance 6",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_7": {
-        "name": "Wire Resistance 7"
+        "name": "Wire Resistance 7",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_8": {
-        "name": "Wire Resistance 8"
+        "name": "Wire Resistance 8",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_9": {
-        "name": "Wire Resistance 9"
+        "name": "Wire Resistance 9",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_10": {
-        "name": "Wire Resistance 10"
+        "name": "Wire Resistance 10",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_11": {
-        "name": "Wire Resistance 11"
+        "name": "Wire Resistance 11",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_12": {
-        "name": "Wire Resistance 12"
+        "name": "Wire Resistance 12",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_13": {
-        "name": "Wire Resistance 13"
+        "name": "Wire Resistance 13",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_14": {
-        "name": "Wire Resistance 14"
+        "name": "Wire Resistance 14",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_15": {
-        "name": "Wire Resistance 15"
+        "name": "Wire Resistance 15",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_16": {
-        "name": "Wire Resistance 16"
+        "name": "Wire Resistance 16",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_17": {
-        "name": "Wire Resistance 17"
+        "name": "Wire Resistance 17",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_18": {
-        "name": "Wire Resistance 18"
+        "name": "Wire Resistance 18",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_19": {
-        "name": "Wire Resistance 19"
+        "name": "Wire Resistance 19",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_20": {
-        "name": "Wire Resistance 20"
+        "name": "Wire Resistance 20",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_21": {
-        "name": "Wire Resistance 21"
+        "name": "Wire Resistance 21",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_22": {
-        "name": "Wire Resistance 22"
+        "name": "Wire Resistance 22",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_23": {
-        "name": "Wire Resistance 23"
+        "name": "Wire Resistance 23",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_24": {
-        "name": "Wire Resistance 24"
+        "name": "Wire Resistance 24",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_25": {
-        "name": "Wire Resistance 25"
+        "name": "Wire Resistance 25",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_26": {
-        "name": "Wire Resistance 26"
+        "name": "Wire Resistance 26",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_27": {
-        "name": "Wire Resistance 27"
+        "name": "Wire Resistance 27",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_28": {
-        "name": "Wire Resistance 28"
+        "name": "Wire Resistance 28",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_29": {
-        "name": "Wire Resistance 29"
+        "name": "Wire Resistance 29",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_30": {
-        "name": "Wire Resistance 30"
+        "name": "Wire Resistance 30",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_31": {
-        "name": "Wire Resistance 31"
+        "name": "Wire Resistance 31",
+        "description": "Configured resistance of the battery cable of this cell."
       },
       "wire_resistance_32": {
-        "name": "Wire Resistance 32"
+        "name": "Wire Resistance 32",
+        "description": "Configured resistance of the battery cable of this cell."
       }
     },
     "binary_sensor": {
       "charging": {
-        "name": "battery charging"
+        "name": "battery charging",
+        "description": "On while the battery is being charged."
       },
       "discharging": {
-        "name": "discharging"
+        "name": "discharging",
+        "description": "On while the battery is being discharged."
       },
       "balancing": {
-        "name": "balancing"
+        "name": "balancing",
+        "description": "On while the balancer equalises the cells."
       },
       "charging_mosfet": {
-        "name": "charge switch"
+        "name": "charge switch",
+        "description": "State of the charge MOSFET of the BMS."
       },
       "discharging_mosfet": {
-        "name": "discharge switch"
+        "name": "discharge switch",
+        "description": "State of the discharge MOSFET of the BMS."
       },
       "fault": {
-        "name": "problem"
+        "name": "problem",
+        "description": "On while the BMS reports at least one alarm."
       },
       "precharging": {
-        "name": "precharging"
+        "name": "precharging",
+        "description": "On while the inverter precharges the battery."
       },
       "heater": {
-        "name": "heater"
+        "name": "heater",
+        "description": "On while the battery heater is running."
       },
       "charger_plugged": {
-        "name": "charger plugged"
+        "name": "charger plugged",
+        "description": "On while a charger is connected."
       },
       "pcl_module": {
-        "name": "PCL module"
+        "name": "PCL module",
+        "description": "State of the PCL module of the BMS."
       }
     },
     "switch": {
       "charging_mosfet": {
-        "name": "charge"
+        "name": "charge",
+        "description": "Switches the charge MOSFET. Off cuts the charging path."
       },
       "discharging_mosfet": {
-        "name": "discharge"
+        "name": "discharge",
+        "description": "Switches the discharge MOSFET. Off cuts the load output."
       },
       "balancer": {
-        "name": "balance"
+        "name": "balance",
+        "description": "Switches the cell balancer of the BMS."
       },
       "heating_switch": {
-        "name": "Heating switch"
+        "name": "Heating switch",
+        "description": "Switches the battery heater."
       },
       "disable_temperature_sensors": {
-        "name": "Disable temperature sensors"
+        "name": "Disable temperature sensors",
+        "description": "Ignores the cell temperature sensors."
       },
       "gps_heartbeat": {
-        "name": "GPS heartbeat"
+        "name": "GPS heartbeat",
+        "description": "Sends GPS heartbeat data."
       },
       "display_always_on": {
-        "name": "Display always on"
+        "name": "Display always on",
+        "description": "Keeps the display of the BMS switched on."
       },
       "special_charger": {
-        "name": "Special charger"
+        "name": "Special charger",
+        "description": "Enables the special charger mode."
       },
       "smart_sleep": {
-        "name": "Smart sleep"
+        "name": "Smart sleep",
+        "description": "Lets the BMS enter smart sleep instead of switching off."
       },
       "disable_pcl_module": {
-        "name": "Disable PCL module"
+        "name": "Disable PCL module",
+        "description": "Switches the PCL module off."
       },
       "timed_stored_data": {
-        "name": "Timed stored data"
+        "name": "Timed stored data",
+        "description": "Stores the measurements at fixed times."
       },
       "charging_float_mode": {
-        "name": "Charging float mode"
+        "name": "Charging float mode",
+        "description": "Uses float charging after the full charge."
       },
       "dry_contact_alarm_intermittent": {
-        "name": "Dry contact alarm intermittent"
+        "name": "Dry contact alarm intermittent",
+        "description": "Switches the dry contact alarm on and off."
       },
       "discharge_ocp_ii": {
-        "name": "Discharge OCP II"
+        "name": "Discharge OCP II",
+        "description": "Enables the second discharge overcurrent protection."
       },
       "discharge_ocp_iii": {
-        "name": "Discharge OCP III"
+        "name": "Discharge OCP III",
+        "description": "Enables the third discharge overcurrent protection."
       },
       "gps_locked_charging": {
-        "name": "GPS locked charging"
+        "name": "GPS locked charging",
+        "description": "Blocks charging without GPS lock."
       },
       "gps_locked_discharging": {
-        "name": "GPS locked discharging"
+        "name": "GPS locked discharging",
+        "description": "Blocks discharging without GPS lock."
       }
     },
     "number": {
       "smart_sleep_voltage": {
-        "name": "Smart sleep voltage"
+        "name": "Smart sleep voltage",
+        "description": "Voltage below which the BMS may enter smart sleep."
       },
       "cell_undervoltage_protection": {
-        "name": "Cell undervoltage protection"
+        "name": "Cell undervoltage protection",
+        "description": "Lowest cell voltage before the BMS disconnects the load."
       },
       "cell_undervoltage_recovery": {
-        "name": "Cell undervoltage recovery"
+        "name": "Cell undervoltage recovery",
+        "description": "Cell voltage above which the load is connected again."
       },
       "cell_overvoltage_protection": {
-        "name": "Cell overvoltage protection"
+        "name": "Cell overvoltage protection",
+        "description": "Highest cell voltage before the BMS stops charging."
       },
       "cell_overvoltage_recovery": {
-        "name": "Cell overvoltage recovery"
+        "name": "Cell overvoltage recovery",
+        "description": "Cell voltage below which charging starts again."
       },
       "balance_trigger_voltage": {
-        "name": "Balance trigger voltage"
+        "name": "Balance trigger voltage",
+        "description": "Voltage difference that starts the balancer."
       },
       "cell_soc100_voltage": {
-        "name": "SOC 100% voltage"
+        "name": "SOC 100% voltage",
+        "description": "Cell voltage at 100 % state of charge."
       },
       "cell_soc0_voltage": {
-        "name": "SOC 0% voltage"
+        "name": "SOC 0% voltage",
+        "description": "Cell voltage at 0 % state of charge."
       },
       "cell_request_charge_voltage": {
-        "name": "Request charge voltage"
+        "name": "Request charge voltage",
+        "description": "Charge voltage the BMS requests from the charger."
       },
       "cell_request_float_voltage": {
-        "name": "Request float voltage"
+        "name": "Request float voltage",
+        "description": "Float voltage the BMS requests from the charger."
       },
       "power_off_voltage": {
-        "name": "Power off voltage"
+        "name": "Power off voltage",
+        "description": "Battery voltage below which the BMS switches off."
       },
       "max_charge_current": {
-        "name": "Max charge current"
+        "name": "Max charge current",
+        "description": "Maximum current the BMS allows for charging."
       },
       "charge_ocp_delay": {
-        "name": "Charge OCP delay"
+        "name": "Charge OCP delay",
+        "description": "Time an overcurrent must last before charging is stopped."
       },
       "charge_ocp_recovery_time": {
-        "name": "Charge OCP recovery time"
+        "name": "Charge OCP recovery time",
+        "description": "Time until charging is allowed again after an overcurrent."
       },
       "max_discharge_current": {
-        "name": "Max discharge current"
+        "name": "Max discharge current",
+        "description": "Maximum current the BMS allows for discharging."
       },
       "discharge_ocp_delay": {
-        "name": "Discharge OCP delay"
+        "name": "Discharge OCP delay",
+        "description": "Time an overcurrent must last before discharging is stopped."
       },
       "discharge_ocp_recovery_time": {
-        "name": "Discharge OCP recovery time"
+        "name": "Discharge OCP recovery time",
+        "description": "Time until discharging is allowed again after an overcurrent."
       },
       "short_circuit_protection_recovery_time": {
-        "name": "SCP recovery time"
+        "name": "SCP recovery time",
+        "description": "Time until the BMS resumes after a short circuit."
       },
       "max_balance_current": {
-        "name": "Max balance current"
+        "name": "Max balance current",
+        "description": "Maximum current the balancer may use."
       },
       "charge_overtemperature_protection": {
-        "name": "Charge OTP"
+        "name": "Charge OTP",
+        "description": "Cell temperature at which charging is stopped."
       },
       "charge_overtemperature_recovery": {
-        "name": "Charge OTP recovery"
+        "name": "Charge OTP recovery",
+        "description": "Temperature below which charging starts again."
       },
       "discharge_overtemperature_protection": {
-        "name": "Discharge OTP"
+        "name": "Discharge OTP",
+        "description": "Temperature at which discharging is stopped."
       },
       "discharge_overtemperature_recovery": {
-        "name": "Discharge OTP recovery"
+        "name": "Discharge OTP recovery",
+        "description": "Temperature below which discharging starts again."
       },
       "charge_undertemperature_protection": {
-        "name": "Charge UTP"
+        "name": "Charge UTP",
+        "description": "Lowest temperature at which the BMS charges."
       },
       "charge_undertemperature_recovery": {
-        "name": "Charge UTP recovery"
+        "name": "Charge UTP recovery",
+        "description": "Temperature above which charging is allowed again."
       },
       "mosfet_overtemperature_protection": {
-        "name": "MOSFET OTP"
+        "name": "MOSFET OTP",
+        "description": "MOSFET temperature at which the BMS switches off."
       },
       "mosfet_overtemperature_recovery": {
-        "name": "MOSFET OTP recovery"
+        "name": "MOSFET OTP recovery",
+        "description": "MOSFET temperature below which the BMS switches on again."
       },
       "cell_count": {
-        "name": "Cell count"
+        "name": "Cell count",
+        "description": "Number of cells the BMS monitors."
       },
       "nominal_capacity_settings": {
-        "name": "Nominal capacity"
+        "name": "Nominal capacity",
+        "description": "Capacity of the battery used for the state of charge calculation."
       },
       "scp_delay": {
-        "name": "SCP delay"
+        "name": "SCP delay",
+        "description": "Delay of the short circuit protection."
       },
       "balancing_start_voltage": {
-        "name": "Balancing start voltage"
+        "name": "Balancing start voltage",
+        "description": "Cell voltage at which the balancer starts."
       },
       "discharge_precharge_time": {
-        "name": "Discharge precharge time"
+        "name": "Discharge precharge time",
+        "description": "Time the inverter may precharge before discharging."
       },
       "heating_start_temperature": {
-        "name": "Heating start temperature"
+        "name": "Heating start temperature",
+        "description": "Temperature at which the heater starts."
       },
       "heating_stop_temperature": {
-        "name": "Heating stop temperature"
+        "name": "Heating stop temperature",
+        "description": "Temperature at which the heater stops."
       },
       "smart_sleep_delay": {
-        "name": "Smart sleep delay"
+        "name": "Smart sleep delay",
+        "description": "Time without activity before the BMS enters smart sleep."
       },
       "discharge_undertemperature_protection": {
-        "name": "Discharge UTP"
+        "name": "Discharge UTP",
+        "description": "Lowest temperature at which the BMS discharges."
       },
       "discharge_undertemperature_recovery": {
-        "name": "Discharge UTP recovery"
+        "name": "Discharge UTP recovery",
+        "description": "Temperature above which discharging is allowed again."
       }
     },
     "select": {
       "multiplexed_port_mode": {
-        "name": "Multiplexed port mode"
+        "name": "Multiplexed port mode",
+        "description": "Protocol of the multiplexed communication port (CAN or RS485)."
+      }
+    }
+  },
+  "selector": {
+    "entity_mode": {
+      "options": {
+        "default": {
+          "name": "Default",
+          "description": "Only the essential measurements, status and statistics - a clean dashboard."
+        },
+        "expert": {
+          "name": "Expert",
+          "description": "Default plus statistics, device information, diagnostics and all settings of the BMS."
+        }
+      }
+    },
+    "entity_groups": {
+      "options": {
+        "battery_cells": {
+          "name": "Cells 9 – 32",
+          "description": "Cell voltages of a pack with more than eight cells."
+        },
+        "temperatures": {
+          "name": "Cell temperature sensors 3 – 5",
+          "description": "Further temperature sensors, e.g. of a second pack or of the BMS board."
+        },
+        "current_capacity": {
+          "name": "Balancing and heating current, nominal capacity",
+          "description": "Balance current, heating current and the nominal capacity reported by the BMS."
+        },
+        "cell_resistance": {
+          "name": "Cell resistances",
+          "description": "Internal resistance of each cell as measured by the balancer."
+        },
+        "wire_resistance": {
+          "name": "Cable resistances of the configured cells",
+          "description": "Configured resistance of the cell cables, as the BMS uses it for balancing."
+        },
+        "energy_throughput": {
+          "name": "Energy throughput",
+          "description": "Charge that passed through the battery since the first use."
+        },
+        "device_info": {
+          "name": "Device information",
+          "description": "Model, versions, manufacturing date, serial number, chemistry and current sensor voltages."
+        },
+        "connection_diagnostics": {
+          "name": "Connection diagnostics",
+          "description": "Connection state, last error, clock of the BMS and the MOSFET and charger states."
+        },
+        "status_details": {
+          "name": "Status details",
+          "description": "Alarm names, charge status code and precharge/PCL states."
+        },
+        "flags_and_masks": {
+          "name": "Bit masks and controls",
+          "description": "Raw bit masks of the BMS (cells, sensors, switches, data fields)."
+        },
+        "raw_values": {
+          "name": "Raw and correction values",
+          "description": "Uncorrected measurement values and counters of the protocol."
+        },
+        "counters": {
+          "name": "Countdowns",
+          "description": "Remaining times of protection recovery and sleep timers."
+        },
+        "protection_controls": {
+          "name": "Protection settings",
+          "description": "Voltages, currents, temperatures and delays of the protections of the BMS."
+        },
+        "switching_controls": {
+          "name": "Switching and behaviour settings",
+          "description": "Further switches of the BMS (heating, display, sleep, GPS and protection modes)."
+        }
       }
     }
   }

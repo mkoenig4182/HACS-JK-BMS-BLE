@@ -16,6 +16,11 @@ CONF_ADDRESS: Final = "address"
 CONF_NAME: Final = "name"
 CONF_MARK_OFFLINE: Final = "mark_offline"
 CONF_OFFLINE_AFTER: Final = "offline_after"
+# Entity view: "default" shows the usual measurements, "expert" everything
+# that is not a raw value. Groups can be added to the default view.
+CONF_ENTITY_MODE: Final = "entity_mode"
+CONF_ENTITY_GROUPS: Final = "entity_groups"
+DEFAULT_ENTITY_MODE: Final = "default"
 
 MODE_PERSISTENT: Final = "persistent"
 MODE_INTERVAL: Final = "interval"
