@@ -359,7 +359,9 @@ async def test_manual_disable_survives_a_reload(hass: HomeAssistant) -> None:
         hass, FakeTransport(cell_data, settings, _device_info_frame(cell_data))
     )
     registry = er.async_get(hass)
-    entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{ADDRESS}-total_voltage")
+    entity_id = registry.async_get_entity_id(
+        "sensor", DOMAIN, f"{ADDRESS}-total_voltage"
+    )
     registry.async_update_entity(entity_id, disabled_by=er.RegistryEntryDisabler.USER)
     await hass.async_block_till_done()
     await hass.config_entries.async_reload(entry.entry_id)
