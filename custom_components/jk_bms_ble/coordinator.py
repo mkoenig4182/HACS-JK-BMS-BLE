@@ -170,6 +170,11 @@ class JkBmsCoordinator(DataUpdateCoordinator[CellData | None]):
         return minutes * 60
 
     @property
+    def publish_interval(self) -> float:
+        """Return how often a frame is handed to the entities (0 = live)."""
+        return self._publish_interval
+
+    @property
     def persistent(self) -> bool:
         """Return True for the permanent connection mode."""
         return self._persistent

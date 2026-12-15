@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import pathlib
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -15,6 +17,7 @@ from custom_components.jk_bms_ble.const import (
     DEFAULT_UPDATE_INTERVAL,
     DOMAIN,
 )
+from custom_components.jk_bms_ble.entity import JkBmsEntity
 
 
 @pytest.fixture
@@ -110,3 +113,23 @@ async def test_options_flow_stores_the_update_interval(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     stored = hass.config_entries.async_entries(DOMAIN)[0].options
     assert stored[CONF_UPDATE_INTERVAL] == 120
+
+
+def test_force_update_follows_the_interval() -> None:
+    """A bundled frame refreshes the timestamp, the live mode does not."""
+    prop = JkBmsEntity.force_update.fget
+    assert (
+        prop(SimpleNamespace(coordinator=SimpleNamespace(publish_interval=0))) is False
+    )
+    assert (
+        prop(SimpleNamespace(coordinator=SimpleNamespace(publish_interval=60))) is True
+    )
+
+
+def test_translations_have_no_html_tags() -> None:
+    """Placeholders are escaped: a raw <name> breaks the dialog (UNCLOSED_TAG)."""
+    base = pathlib.Path(__file__).parent.parent / "custom_components" / "jk_bms_ble"
+    for name in ("strings.json", "translations/de.json", "translations/en.json"):
+        text = (base / name).read_text(encoding="utf-8")
+        assert "<" not in text.replace("&lt;", ""), name
+        assert "&lt;name&gt;" in text, name

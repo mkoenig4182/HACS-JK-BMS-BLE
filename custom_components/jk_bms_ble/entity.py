@@ -72,6 +72,15 @@ class JkBmsEntity(CoordinatorEntity[JkBmsCoordinator]):
         return self.coordinator.available
 
     @property
+    def force_update(self) -> bool:
+        """Write the state on every publish while frames are bundled.
+
+        Without it Home Assistant keeps the old timestamp when the value did
+        not change, so a quiet BMS looks stale although it is polled.
+        """
+        return self.coordinator.publish_interval > 0
+
+    @property
     def device_info(self) -> DeviceInfo:
         """Return the device information."""
         coordinator = self.coordinator

@@ -39,7 +39,7 @@
     "step": {
       "init": {
         "title": "Connection and name",
-        "description": "**Permanent connection**: live data, but the JK app cannot connect while Home Assistant is connected.\n\n**Interval**: Home Assistant connects, reads one frame and disconnects. The JK app stays usable.\n\n**Settings password**: Only needed if the JK app asks for a password (factory setting 123456). It is sent to the BMS before write operations.\n\n**Name**: renames the device and its entity ids (`sensor.<name>_<measurement>`).\n\n**Update every**: how often the measurements reach Home Assistant. The BMS sends about one frame per second, so 0 fills the recorder with one entry per second. 30 or 60 keeps the history small; the switches and the password still answer at once.",
+        "description": "**Permanent connection**: live data, but the JK app cannot connect while Home Assistant is connected.\n\n**Interval**: Home Assistant connects, reads one frame and disconnects. The JK app stays usable.\n\n**Settings password**: Only needed if the JK app asks for a password (factory setting 123456). It is sent to the BMS before write operations.\n\n**Name**: renames the device and its entity ids (`sensor.&lt;name&gt;_&lt;measurement&gt;`).\n\n**Update every**: how often the measurements reach Home Assistant. The BMS sends about one frame per second, so 0 fills the recorder with one entry per second. 30 or 60 keeps the history small; the switches and the password still answer at once.",
         "data": {
           "mode": "Mode",
           "interval": "Interval (interval mode only)",

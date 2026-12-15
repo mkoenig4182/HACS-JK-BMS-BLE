@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.8
+
+- **Zeitstempel aktualisiert sich wieder:** bei aktivem Aktualisierungsintervall
+  wird der Zustand bei jeder Übergabe geschrieben (`force_update`). Vorher ließ
+  Home Assistant den Zeitstempel bei unverändertem Wert stehen („Vor 1 Minute“
+  trotz laufender Daten); der Recorder bekommt weiterhin nur einen Punkt pro
+  Intervall
+- **Dialog ohne UNCLOSED_TAG:** Platzhalter in der Beschreibung sind escaped
+  (`&lt;name&gt;` statt `<name>`), das deutsche und englische Textpaket ebenso
+
 ## 0.6.7
 
 - **Aktualisierungsintervall (neu):** neues Feld „Aktualisierung alle“ in
