@@ -817,74 +817,26 @@
   "selector": {
     "entity_mode": {
       "options": {
-        "default": {
-          "name": "Standard",
-          "description": "Nur die wichtigen Messwerte, Statussensoren und Statistik – ein aufgeräumtes Dashboard."
-        },
-        "expert": {
-          "name": "Experte",
-          "description": "Standard plus Statistik, Geräteinfos, Diagnose und alle Einstellungen des BMS."
-        }
+        "default": "Standard",
+        "expert": "Experte"
       }
     },
     "entity_groups": {
       "options": {
-        "battery_cells": {
-          "name": "Zellen 9 – 32",
-          "description": "Zellspannungen einer Batterie mit mehr als acht Zellen."
-        },
-        "temperatures": {
-          "name": "Zelltemperatursensoren 3 – 5",
-          "description": "Weitere Temperatursensoren, z. B. einer zweiten Batterie oder der BMS-Platine."
-        },
-        "current_capacity": {
-          "name": "Balancer-/Heizstrom, Nennkapazität",
-          "description": "Balancerstrom, Heizstrom und die vom BMS gemeldete Nennkapazität."
-        },
-        "cell_resistance": {
-          "name": "Zellenwiderstände",
-          "description": "Innenwiderstand jeder Zelle, wie ihn der Balancer misst."
-        },
-        "wire_resistance": {
-          "name": "Kabelwiderstände der eingestellten Zellen",
-          "description": "Eingestellter Widerstand der Zellkabel, den das BMS beim Balancing nutzt."
-        },
-        "energy_throughput": {
-          "name": "Ladedurchsatz",
-          "description": "Ladung, die seit der ersten Nutzung durch die Batterie floss."
-        },
-        "device_info": {
-          "name": "Geräteinfos",
-          "description": "Modell, Versionen, Herstellungsdatum, Seriennummer, Zellchemie und Spannungen der Stromsensoren."
-        },
-        "connection_diagnostics": {
-          "name": "Verbindungsdiagnose",
-          "description": "Verbindungszustand, letzter Fehler, Uhrzeit des BMS sowie MOS- und Ladegerätzustände."
-        },
-        "status_details": {
-          "name": "Statusdetails",
-          "description": "Fehlernamen, Ladezustandscode sowie Vorlade-/PCL-Zustände."
-        },
-        "flags_and_masks": {
-          "name": "Bitmasken und Steuerflags",
-          "description": "Rohe Bitmasken des BMS (Zellen, Sensoren, Schalter, Datenfelder)."
-        },
-        "raw_values": {
-          "name": "Roh- und Korrekturwerte",
-          "description": "Unkorrigierte Messwerte und Zähler des Protokolls."
-        },
-        "counters": {
-          "name": "Countdowns",
-          "description": "Restzeiten der Schutz-Erholung und Schlaf-Timer."
-        },
-        "protection_controls": {
-          "name": "Schutzeinstellungen",
-          "description": "Spannungen, Ströme, Temperaturen und Verzögerungen der Schutzfunktionen."
-        },
-        "switching_controls": {
-          "name": "Schalt- und Verhaltenseinstellungen",
-          "description": "Weitere Schalter des BMS (Heizung, Display, Sleep, GPS und Schutzmodi)."
-        }
+        "battery_cells": "Zellen 9 – 32",
+        "temperatures": "Zelltemperatursensoren 3 – 5",
+        "current_capacity": "Balancer-/Heizstrom, Nennkapazität",
+        "cell_resistance": "Zellenwiderstände",
+        "wire_resistance": "Kabelwiderstände der eingestellten Zellen",
+        "energy_throughput": "Ladedurchsatz",
+        "device_info": "Geräteinfos",
+        "connection_diagnostics": "Verbindungsdiagnose",
+        "status_details": "Statusdetails",
+        "flags_and_masks": "Bitmasken und Steuerflags",
+        "raw_values": "Roh- und Korrekturwerte",
+        "counters": "Countdowns",
+        "protection_controls": "Schutzeinstellungen",
+        "switching_controls": "Schalt- und Verhaltenseinstellungen"
       }
     }
   }

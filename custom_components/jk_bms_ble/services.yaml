@@ -9,7 +9,7 @@ sync_clock:
       name: Gerät
       description: Das JK BMS, dessen Uhr gesetzt wird.
       required: true
-      example: 05ba9654a59b9a75ff53d63e01e849b4
+      example: 3e2a1f4c9b7d4a0e8c5b6a7d8e9f0a1b
       selector:
         device:
           integration: jk_bms_ble

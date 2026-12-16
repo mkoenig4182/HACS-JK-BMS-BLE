@@ -234,17 +234,30 @@ release_stable() {
   [ "$(current_branch)" = "$STABLE_BRANCH" ] ||
     die "Bitte auf '$STABLE_BRANCH' auschecken und erneut starten"
   need_clean_worktree
-  git pull --ff-only origin "$STABLE_BRANCH"
+  git pull --ff-only origin "refs/heads/$STABLE_BRANCH:refs/heads/$STABLE_BRANCH"
 
-  local beta_version stable_version
-  beta_version="$(git show "origin/$BETA_BRANCH:$VERSION_FILE" | tr -d '[:space:]')"
+  # The branch name "stable" is ambiguous (a tag uses it too): use full refs.
+  local beta_version stable_version behind ahead
+  behind="$(git rev-list --count "refs/heads/$BETA_BRANCH..refs/heads/$STABLE_BRANCH")"
+  ahead="$(git rev-list --count "refs/heads/$STABLE_BRANCH..refs/heads/$BETA_BRANCH")"
+  if [ "$behind" != "0" ]; then
+    # Only release tooling (release.sh, rollback copies): fast-forward the
+    # stable side onto beta instead of blocking the release.
+    log "$STABLE_BRANCH hat $behind eigene Commits, werden mit $BETA_BRANCH zusammengeführt"
+    git merge --no-edit "refs/heads/$BETA_BRANCH" ||
+      die "beta lässt sich nicht mergen"
+    ahead="$(git rev-list --count "refs/heads/$STABLE_BRANCH..refs/heads/$BETA_BRANCH")"
+  fi
+  beta_version="$(git show "refs/heads/$BETA_BRANCH:$VERSION_FILE" | tr -d '[:space:]')"
   stable_version="${beta_version%%-beta.*}"
   [ "$beta_version" != "$stable_version" ] ||
     die "Auf $BETA_BRANCH steht keine Beta-Version ('$beta_version')"
 
   log "Beta $beta_version wird Stable $stable_version"
-  git merge --ff-only "origin/$BETA_BRANCH" ||
-    die "beta lässt sich nicht fast-forward mergen"
+  if [ "$ahead" != "0" ]; then
+    git merge --ff-only "refs/heads/$BETA_BRANCH" ||
+      die "beta lässt sich nicht fast-forward mergen"
+  fi
   set_version "$stable_version"
   update_changelog_heading "$stable_version"
   rollback_copy "$stable_version"

@@ -53,6 +53,19 @@ PLATFORMS: list[Platform] = [
     Platform.SWITCH,
 ]
 
+# The integration is set up from config entries only; async_setup registers the
+# services. Hassfest requires a schema for an integration with async_setup.
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+# Target of the services: a device of this integration or one of its entities.
+DEVICE_SENSOR_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_DEVICE_ID): cv.ensure_list,
+        vol.Optional(ATTR_ENTITY_ID): cv.ensure_list,
+    },
+    extra=vol.ALLOW_EXTRA,
+)
+
 
 # The integration is set up from config entries only; async_setup only
 # registers the services.

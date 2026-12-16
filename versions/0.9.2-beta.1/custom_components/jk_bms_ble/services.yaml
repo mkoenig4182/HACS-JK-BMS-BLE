@@ -1,0 +1,15 @@
+sync_clock:
+  name: Uhrzeit synchronisieren
+  description: >-
+    Setzt die Uhr des BMS auf die Zeit von Home Assistant. Der Befehl wird auch
+    gesendet, wenn die Firmware ihn nicht quittiert; ob die Uhr läuft, zeigt der
+    Diagnose-Sensor "Gerätezeit".
+  fields:
+    device_id:
+      name: Gerät
+      description: Das JK BMS, dessen Uhr gesetzt wird.
+      required: true
+      example: 3e2a1f4c9b7d4a0e8c5b6a7d8e9f0a1b
+      selector:
+        device:
+          integration: jk_bms_ble

@@ -817,74 +817,26 @@
   "selector": {
     "entity_mode": {
       "options": {
-        "default": {
-          "name": "Default",
-          "description": "Only the essential measurements, status and statistics - a clean dashboard."
-        },
-        "expert": {
-          "name": "Expert",
-          "description": "Default plus statistics, device information, diagnostics and all settings of the BMS."
-        }
+        "default": "Default",
+        "expert": "Expert"
       }
     },
     "entity_groups": {
       "options": {
-        "battery_cells": {
-          "name": "Cells 9 – 32",
-          "description": "Cell voltages of a pack with more than eight cells."
-        },
-        "temperatures": {
-          "name": "Cell temperature sensors 3 – 5",
-          "description": "Further temperature sensors, e.g. of a second pack or of the BMS board."
-        },
-        "current_capacity": {
-          "name": "Balancing and heating current, nominal capacity",
-          "description": "Balance current, heating current and the nominal capacity reported by the BMS."
-        },
-        "cell_resistance": {
-          "name": "Cell resistances",
-          "description": "Internal resistance of each cell as measured by the balancer."
-        },
-        "wire_resistance": {
-          "name": "Cable resistances of the configured cells",
-          "description": "Configured resistance of the cell cables, as the BMS uses it for balancing."
-        },
-        "energy_throughput": {
-          "name": "Energy throughput",
-          "description": "Charge that passed through the battery since the first use."
-        },
-        "device_info": {
-          "name": "Device information",
-          "description": "Model, versions, manufacturing date, serial number, chemistry and current sensor voltages."
-        },
-        "connection_diagnostics": {
-          "name": "Connection diagnostics",
-          "description": "Connection state, last error, clock of the BMS and the MOSFET and charger states."
-        },
-        "status_details": {
-          "name": "Status details",
-          "description": "Alarm names, charge status code and precharge/PCL states."
-        },
-        "flags_and_masks": {
-          "name": "Bit masks and controls",
-          "description": "Raw bit masks of the BMS (cells, sensors, switches, data fields)."
-        },
-        "raw_values": {
-          "name": "Raw and correction values",
-          "description": "Uncorrected measurement values and counters of the protocol."
-        },
-        "counters": {
-          "name": "Countdowns",
-          "description": "Remaining times of protection recovery and sleep timers."
-        },
-        "protection_controls": {
-          "name": "Protection settings",
-          "description": "Voltages, currents, temperatures and delays of the protections of the BMS."
-        },
-        "switching_controls": {
-          "name": "Switching and behaviour settings",
-          "description": "Further switches of the BMS (heating, display, sleep, GPS and protection modes)."
-        }
+        "battery_cells": "Cells 9 – 32",
+        "temperatures": "Cell temperature sensors 3 – 5",
+        "current_capacity": "Balancing and heating current, nominal capacity",
+        "cell_resistance": "Cell resistances",
+        "wire_resistance": "Cable resistances of the configured cells",
+        "energy_throughput": "Energy throughput",
+        "device_info": "Device information",
+        "connection_diagnostics": "Connection diagnostics",
+        "status_details": "Status details",
+        "flags_and_masks": "Bit masks and controls",
+        "raw_values": "Raw and correction values",
+        "counters": "Countdowns",
+        "protection_controls": "Protection settings",
+        "switching_controls": "Switching and behaviour settings"
       }
     }
   }
