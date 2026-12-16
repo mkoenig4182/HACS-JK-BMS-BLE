@@ -203,8 +203,8 @@ release_beta() {
   git add -A
   git commit -m "$version: ${message:-$version}"
   git tag "$version"
-  git push origin "$BETA_BRANCH"
-  git push origin "$version"
+  git push origin "refs/heads/$BETA_BRANCH:refs/heads/$BETA_BRANCH"
+  git push origin "refs/tags/$version:refs/tags/$version"
   gh release create "$version" --title "$version" --prerelease \
     --notes "$(release_notes "$version")"
   green "Beta $version veröffentlicht"
@@ -242,12 +242,14 @@ release_stable() {
   run_checks
 
   git add -A
+  # The rollback copy is part of the commit (nothing left to be dirty).
   git commit -m "${message:-$stable_version}"
   git tag "$stable_version"
   git tag -f stable
-  git push origin "$STABLE_BRANCH"
-  git push origin "$stable_version"
-  git push -f origin stable
+  # Explicit refspecs: a tag and a branch may share the name "stable".
+  git push origin "refs/heads/$STABLE_BRANCH:refs/heads/$STABLE_BRANCH"
+  git push origin "refs/tags/$stable_version:refs/tags/$stable_version"
+  git push -f origin "refs/tags/stable:refs/tags/stable"
   gh release create "$stable_version" --title "$stable_version" \
     --notes "$(release_notes "")"
   green "Stable $stable_version veröffentlicht"
