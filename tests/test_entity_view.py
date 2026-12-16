@@ -190,12 +190,16 @@ async def test_migration_v5_keeps_everything_visible(hass: HomeAssistant) -> Non
 
 @pytest.mark.parametrize("lang", ["de", "en"])
 def test_every_entity_has_a_description(lang: str) -> None:
-    """The description of an entity ends up in the registry later."""
-    path = pathlib.Path(f"custom_components/jk_bms_ble/translations/{lang}.json")
-    data = json.loads(path.read_text())["entity"]
+    """The description of an entity ends up in the registry later.
+
+    Home Assistant rejects a "description" in the entity translations
+    (hassfest), so the texts live in descriptions.json.
+    """
+    path = pathlib.Path("custom_components/jk_bms_ble/descriptions.json")
+    data = json.loads(path.read_text())[lang]
     for platform, keys in PLATFORMS.items():
         for key in keys:
-            assert data[platform][key].get("description"), f"{lang}.{platform}.{key}"
+            assert data[platform].get(key), f"{lang}.{platform}.{key}"
 
 
 def test_group_names_are_translated() -> None:

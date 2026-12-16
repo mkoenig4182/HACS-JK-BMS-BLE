@@ -8,7 +8,9 @@ the user himself. An entity the user disabled stays disabled.
 
 from __future__ import annotations
 
+import json
 import logging
+import pathlib
 from collections.abc import Iterable
 from typing import Any
 
@@ -16,7 +18,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_registry import EVENT_ENTITY_REGISTRY_UPDATED
-from homeassistant.helpers.translation import async_get_cached_translations
 
 from .const import (
     CONF_ENTITY_ENABLED,
@@ -24,7 +25,6 @@ from .const import (
     CONF_ENTITY_HIDDEN,
     CONF_ENTITY_MODE,
     DEFAULT_ENTITY_MODE,
-    DOMAIN,
 )
 from .tiers import ALL_GROUPS, MODE_EXPERT, entity_tier, is_visible
 
@@ -233,22 +233,22 @@ def async_describe_entities(hass: HomeAssistant, entry_id: str) -> None:
 
 
 def entity_descriptions(hass: HomeAssistant) -> dict[str, dict[str, str]]:
-    """Return the description texts of the active language."""
-    translations = async_get_cached_translations(hass, hass.config.language, "entity")
-    if not isinstance(translations, dict):
+    """Return the description texts of the active language.
+
+    Home Assistant rejects an entity translation called "description", so the
+    texts live in ``descriptions.json`` of the integration instead of
+    ``strings.json``.
+    """
+    path = pathlib.Path(__file__).with_name("descriptions.json")
+    try:
+        texts = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):  # pragma: no cover - broken install
         return {}
-    result: dict[str, dict[str, str]] = {}
-    prefix = f"component.{DOMAIN}.entity."
-    for key, value in translations.items():
-        if not isinstance(key, str) or not isinstance(value, str):
-            continue
-        if not key.startswith(prefix) or key.endswith(".name"):
-            continue
-        parts = key[len(prefix) :].split(".", 2)
-        if len(parts) != 3 or parts[2] != "description":
-            continue
-        result.setdefault(parts[0], {})[parts[1]] = value
-    return result
+    language = hass.config.language
+    languages = (
+        texts.get(language) or texts.get(language.split("_")[0]) or texts.get("en")
+    )
+    return languages or {}
 
 
 def groups_in_use(entry: ConfigEntry) -> set[str]:

@@ -38,6 +38,17 @@ Enthaltene Beta-Stände der Zwischenschritte: 0.8.4-beta.1, 0.8.5-beta.1,
 <details>
 <summary>Beta-Zwischenstände (übernommen)</summary>
 
+## 0.8.13-beta.1
+
+- **Hassfest-Fehler behoben:** Home Assistant erlaubt in
+  `entity.<platform>.<key>` nur `name`, `state`, `state_attributes` und
+  `unit_of_measurement` – die Beschreibungstexte liegen jetzt in
+  `descriptions.json` (weiterhin im Entitäten-Register sichtbar)
+- `services.yaml` nutzt für `sync_clock` einen Geräte-Selektor statt eines
+  Gerätefilters im Ziel
+- `CONFIG_SCHEMA = cv.config_entry_only_config_schema` ergänzt (Pflicht bei
+  eigenem `async_setup`)
+
 ## 0.8.12-beta.1
 
 - **Uhr stimmt wieder bei der Zeitumstellung:** der BMS-Zeitstempel wurde

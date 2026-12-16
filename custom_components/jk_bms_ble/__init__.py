@@ -54,6 +54,20 @@ PLATFORMS: list[Platform] = [
 ]
 
 
+# The integration is set up from config entries only; async_setup only
+# registers the services.
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+# Target of the services: a device of this integration or one of its entities.
+DEVICE_SENSOR_SCHEMA = vol.Schema(
+    {
+        vol.Optional(ATTR_DEVICE_ID): cv.ensure_list,
+        vol.Optional(ATTR_ENTITY_ID): cv.ensure_list,
+    },
+    extra=vol.ALLOW_EXTRA,
+)
+
+
 async def async_setup(hass: HomeAssistant, _config: dict[str, Any]) -> bool:
     """Register the services of the integration."""
     _async_register_service(hass)
@@ -128,12 +142,7 @@ def _async_register_service(hass: HomeAssistant) -> None:
         DOMAIN,
         SERVICE_SYNC_CLOCK,
         _async_sync_clock,
-        schema=vol.Schema(
-            {
-                vol.Optional(ATTR_DEVICE_ID): cv.ensure_list,
-                vol.Optional(ATTR_ENTITY_ID): cv.ensure_list,
-            }
-        ),
+        schema=DEVICE_SENSOR_SCHEMA,
     )
 
 
