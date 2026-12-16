@@ -4,6 +4,12 @@ Neue Einträge entstehen auf dem Branch `beta` und tragen im Titel die
 Beta-Nummer (`## 0.8.6-beta.1`). Beim Stable-Release wird nur der Suffix
 entfernt.
 
+## 0.9.1-beta.2
+
+- **Hassfest:** `services.yaml` nutzt jetzt einen Geräte-Selektor (kein
+  `target`-Filter), `CONFIG_SCHEMA` ist fest im Modul verankert. Die beiden
+  Fehler waren im vorigen Stand noch nicht wirksam
+
 ## 0.9.1-beta.1
 
 Seit 0.8.3 haben sich Integration und Bedienung deutlich erweitert – hier
