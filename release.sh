@@ -40,7 +40,16 @@ need_clean_worktree() {
   fi
 }
 
-current_branch() { git rev-parse --abbrev-ref HEAD; }
+# HEAD is symbolic: read the branch file, git may shorten "stable" to the
+# tag of the same name.
+current_branch() {
+  local ref
+  ref="$(cat .git/HEAD 2>/dev/null || true)"
+  case "$ref" in
+    "ref: refs/heads/"*) echo "${ref#ref: refs/heads/}" ;;
+    *) echo "detached" ;;
+  esac
+}
 
 ensure_branch() {
   local branch="$1"
