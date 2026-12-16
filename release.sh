@@ -237,7 +237,7 @@ release_stable() {
   [ "$(current_branch)" = "$STABLE_BRANCH" ] ||
     die "Bitte auf '$STABLE_BRANCH' auschecken und erneut starten"
   need_clean_worktree
-  git pull --ff-only origin "refs/heads/$STABLE_BRANCH:refs/heads/$STABLE_BRANCH"
+  git fetch origin "refs/heads/$STABLE_BRANCH:refs/remotes/origin/$STABLE_BRANCH"
 
   # The branch name "stable" is ambiguous (a tag uses it too): use full refs.
   local beta_version stable_version behind ahead
