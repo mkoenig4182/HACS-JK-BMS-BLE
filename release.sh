@@ -138,26 +138,31 @@ latest_beta_build() {
 
 release_notes() {
   "$(test_python)" - "$CHANGELOG" "${1:-}" <<'PY'
+import re
 import sys
 from pathlib import Path
 
 lines = Path(sys.argv[1]).read_text().splitlines()
-suffix = sys.argv[2]
+version = sys.argv[2]
 out: list[str] = []
 started = False
 for line in lines:
     if line.startswith("## "):
         if started:
             break
-        started = True
+        if re.match(r"^## \d+\.\d+\.\d+(-beta\.\d+)?$", line):
+            started = True
         continue
     if started:
         out.append(line)
 text = "\n".join(out).strip()
 print(text or "Siehe CHANGELOG.md")
-if suffix:
+if version:
     print()
-    print(f"> Beta-Version `{suffix}` – nicht automatisch in HACS, sondern über „Versionen anzeigen“.")
+    print(
+        f"> Beta-Version `{version}` – nicht automatisch in HACS, sondern über "
+        "\u201eVersionen anzeigen\u201c."
+    )
 PY
 }
 

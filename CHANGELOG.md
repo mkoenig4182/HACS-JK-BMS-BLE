@@ -4,6 +4,40 @@ Neue Einträge entstehen auf dem Branch `beta` und tragen im Titel die
 Beta-Nummer (`## 0.8.6-beta.1`). Beim Stable-Release wird nur der Suffix
 entfernt.
 
+## 0.8.12
+
+Seit 0.8.3 haben sich Integration und Bedienung deutlich erweitert – hier
+gebündelt:
+
+- **Zwei Linien:** `stable` (freigegebene Version) und `beta` (Vorab-Versionen
+  wie `0.8.13-beta.1`). HACS installiert Pre-Releases nie automatisch;
+  Beta gibt es unter *Versionen anzeigen*. `release.sh` führt Beta- und
+  Stable-Releases inklusive Tests, Rollback-Kopie und Pre-Release-Flag aus
+- **Entitätenansicht:** Standard zeigt nur die wichtigen Mess-, Status- und
+  Statistikwerte, Experte zusätzlich Diagnose, Geräteinfos und alle
+  Einstellungen. Modus und Zusatzgruppen sind beim Einrichten und unter
+  *Konfigurieren* wählbar; ausgeblendete Entitäten werden nur deaktiviert,
+  nie entfernt
+- **Eigene Entscheidungen zählen:** eine von Hand ein- oder ausgeschaltete
+  Entität bleibt so, auch nach Neustart, Reload oder Moduswechsel
+- **Diagnose sortiert:** Alterungskapazität, Zyklen, SOH und Laufzeit stehen
+  jetzt in der Gruppe *Diagnose*
+- **BMS-Uhr:** Button *Uhrzeit synchronisieren* und Dienst
+  `jk_bms_ble.sync_clock` setzen die Uhr (Dienst auch ohne Quittung); der
+  Zeitstempel wird jetzt als UTC ab 01.01.2020 dekodiert – vorher lag jede
+  Uhr 8 Stunden daneben
+- **Dokumentation:** README mit Inhaltsverzeichnis, Einstellungen schreiben,
+  Diensten, Dashboard-Beispielen, Energie-Dashboard, bekannten Grenzen und
+  Release-Ablauf; `requirements-test.txt`
+
+Enthaltene Beta-Stände der Zwischenschritte: 0.8.4-beta.1, 0.8.5-beta.1,
+0.8.5-beta.2, 0.8.6-beta.1, 0.8.7-beta.1, 0.8.7-beta.2, 0.8.9-beta.1,
+0.8.9-beta.2, 0.8.10-beta.1, 0.8.10-beta.2, 0.8.11-beta.1, 0.8.11-beta.2,
+0.8.12-beta.1.
+
+<details>
+<summary>Beta-Zwischenstände (übernommen)</summary>
+
 ## 0.8.12-beta.1
 
 - **Uhr stimmt wieder bei der Zeitumstellung:** der BMS-Zeitstempel wurde
@@ -55,6 +89,8 @@ entfernt.
 - **`release.sh`:** `beta` bumpen/testen/taggen/als Pre-Release veröffentlichen,
   `stable` per Fast-Forward freigeben, `check` zeigt den Stand beider Linien
 - CI prüft nur noch `beta` und `stable`
+
+</details>
 
 ## 0.8.3
 
