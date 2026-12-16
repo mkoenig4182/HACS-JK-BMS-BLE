@@ -2,7 +2,7 @@
 # Release helper for the JK BMS (BLE) integration.
 #
 #   ./release.sh beta  [patch|minor|major] [--message "text"]   (default: patch)
-#   ./release.sh stable [--message "text"]
+#   ./release.sh stable [--message "text"] [--checks]
 #   ./release.sh check
 #
 # beta   : bumps VERSION/manifest to <base>-beta.<n>, runs the tests, builds the
@@ -10,7 +10,8 @@
 #          a GitHub pre-release.
 # stable : merges beta fast-forward into stable, ships <base> without the beta
 #          suffix, pushes stable, creates the regular release and moves the
-#          "stable" tag.
+#          "stable" tag. No test run: the beta the user released was tested;
+#          --checks runs the full suite anyway.
 #
 # Everything new goes to beta. stable only moves on an explicit call.
 set -euo pipefail
@@ -222,9 +223,11 @@ release_beta() {
 # ---------------------------------------------------------------- stable ---
 release_stable() {
   local message=""
+  local checks=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --message) shift; message="${1:-}" ;;
+      --checks) checks=1 ;;
       *) die "Unbekanntes Argument '$1'" ;;
     esac
     shift
@@ -261,7 +264,13 @@ release_stable() {
   set_version "$stable_version"
   update_changelog_heading "$stable_version"
   rollback_copy "$stable_version"
-  run_checks
+  # Beta is the place where the tests run: a stable release only ships the
+  # tested beta state. --checks repeats the full suite here as well.
+  if [ "$checks" = "1" ]; then
+    run_checks
+  else
+    log "Keine erneuten Tests (Beta wurde getestet); --checks erzwingt sie"
+  fi
 
   git add -A
   # The rollback copy is part of the commit (nothing left to be dirty).
