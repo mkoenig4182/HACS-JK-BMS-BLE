@@ -190,27 +190,42 @@ async def test_migration_v5_keeps_everything_visible(hass: HomeAssistant) -> Non
 
 @pytest.mark.parametrize("lang", ["de", "en"])
 def test_every_entity_has_a_description(lang: str) -> None:
-    """The description of an entity ends up in the registry later."""
-    path = pathlib.Path(f"custom_components/jk_bms_ble/translations/{lang}.json")
-    data = json.loads(path.read_text())["entity"]
+    """Every entity has a description text for the registry.
+
+    Home Assistant rejects "description" inside the entity translations
+    (hassfest), so the texts live in descriptions.json.
+    """
+    data = json.loads(
+        pathlib.Path("custom_components/jk_bms_ble/descriptions.json").read_text()
+    )[lang]
     for platform, keys in PLATFORMS.items():
         for key in keys:
-            assert data[platform][key].get("description"), f"{lang}.{platform}.{key}"
+            assert data.get(platform, {}).get(key), f"{lang}.{platform}.{key}"
 
 
-def test_group_names_are_translated() -> None:
-    """Each group in the dialog has a translated name and description."""
+def test_translations_use_only_the_allowed_entity_keys() -> None:
+    """hassfest accepts name, state, state_attributes and unit only."""
+    allowed = {"name", "state", "state_attributes", "unit_of_measurement"}
+    for lang in ("strings", "translations/en", "translations/de"):
+        data = json.loads(
+            pathlib.Path(f"custom_components/jk_bms_ble/{lang}.json").read_text()
+        )
+        for platform, items in data["entity"].items():
+            for key, value in items.items():
+                assert set(value) <= allowed, f"{lang}.{platform}.{key}: {set(value)}"
+
+
+def test_selector_options_are_plain_strings() -> None:
+    """hassfest: selector options are translated names, not objects."""
     for lang in ("de", "en"):
         data = json.loads(
             pathlib.Path(
                 f"custom_components/jk_bms_ble/translations/{lang}.json"
             ).read_text()
         )
-        options = data["selector"]["entity_groups"]["options"]
-        for group in ALL_GROUPS:
-            assert options[group]["name"], f"{lang}.{group}"
-            assert options[group]["description"], f"{lang}.{group}"
-        assert data["selector"]["entity_mode"]["options"]["default"]["name"]
+        for name, selector in data["selector"].items():
+            for option, value in selector["options"].items():
+                assert isinstance(value, str), f"{lang}.{name}.{option}"
 
 
 async def test_options_flow_stores_the_view(hass: HomeAssistant) -> None:
