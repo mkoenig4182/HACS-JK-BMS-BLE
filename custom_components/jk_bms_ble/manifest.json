@@ -31,5 +31,5 @@
     "custom_components.jk_bms_ble"
   ],
   "requirements": [],
-  "version": "0.9.2-beta.1"
+  "version": "0.9.2"
 }
